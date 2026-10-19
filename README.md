@@ -1,0 +1,58 @@
+# Billing Platform
+
+支付与订阅计费系统，面向平台后台开发、运营和财务人员。继承 TeamSpace 的 NestJS、Next.js、Prisma、组织权限与审计底座，独立仓库开发。
+
+## 产品边界
+
+`/billing` 是平台运营台，只有数据库中有效的 `isPlatformAdmin` 用户可访问。组织 Owner 无权配置全局套餐。客户结账通过 Stripe 托管页面完成，支付返回页不会授予权益。
+
+- **套餐配置**：新建不可变价格版本、配置席位/配额/权益、映射 Stripe Price/Meter、校验发布及归档。
+- **客户订阅**：在已授权客户组织中创建结账链接，现有订阅使用 Stripe Portal 管理。
+- **按量计费**：在有效账期中登记用量，持久化业务幂等键后发送 Meter Event；已提交计量不等于已出账或已支付。
+- **优惠券**：首张账单百分比折扣、兑换次数和到期限制；Stripe 执行兑换约束，对账更新兑换结果。
+- **退款**：整数分金额、账单归属、并发余额预留、原操作重试、退款状态与账单退款金额同步。
+- **账单与对账**：原始体验签、事件去重、读取 Stripe 当前状态、事务更新订阅/权益/账单/审计；支持主动恢复。
+
+详细规则、BP01–BP07 追溯及取舍见 [计费规格](docs/BILLING-PLATFORM.md)。[源项目说明](docs/TEAMSPACE-SOURCE.md)及历史 evidence 只用于溯源，不代表此工程的当前验收。
+
+## 本地开发
+
+Node.js 22；依赖由 `pnpm-lock.yaml` 固定。内部工作区包名暂沿用 `@teamspace/*`。
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm --filter @teamspace/api exec prisma generate
+pnpm --filter @teamspace/api run build
+pnpm --filter @teamspace/api run test
+pnpm --filter @teamspace/api run test:billing
+```
+
+`test:billing` 启动独立 PostgreSQL（127.0.0.1:5547，`.billing-test/`）、非 BYPASSRLS 应用角色及 Nest HTTP 验收。Stripe 使用明确标记的合成替身，不产生外部付款。数据库、HTTP、供应商及生产验证结果分别记录于 `evidence/billing-platform/`。
+
+需要保持合成验收环境供浏览器查看时：
+
+```powershell
+cd apps/api
+node scripts/acceptance-billing.cjs --serve
+# 另一个终端，在工程根目录
+pnpm --filter @teamspace/web exec next dev -p 3010
+```
+
+复制 `apps/web/.env.example` 到 `.env.local`，配置 API 为 `http://localhost:3011/api/v1`。合成管理员 `operator@billing.test` / `BillingDemo2026!`，组织 Owner 拒绝用例 `owner@billing.test` / 同密码。仅用于隔离验收；不要在其他环境创建这些凭据。
+
+实际应用使用独立 PostgreSQL/Redis 和 `apps/api/.env.example` 配置，先应用 schema/migrations，再启用 `scripts/enable-rls.ts`，应用连接必须是非 superuser / 非 BYPASSRLS 角色。不要运行源项目的生产部署脚本或复用源工程配置。
+
+## Stripe 接入
+
+配置独立测试账户的 `STRIPE_SECRET_KEY`、`STRIPE_WEBHOOK_SECRET`、`WEB_URL`。Webhook 为 `/api/v1/billing/stripe/webhook`；订阅、账单和退款事件应发送到该地址。新套餐的 Price/Meter 映射在后台配置，不由浏览器提交金额。历史 `STRIPE_PRICE_MAP` 只用于已有订阅兼容。
+
+首版按量套餐支持月付、sum 聚合、每单位整数分定价；复杂阶梯价、税务、跨币种折算和分摊多笔支付退款需另行扩展。`aiCredits` 是产品权益配额，Meter Event 的 quantity 是上游业务已经核定的可计费单位，不自动推导 token 超额量。
+
+退款与用量请求结果未知时保留同一操作；超过 23 小时不再盲目创建外部副作用，先对账或人工核对。退款成功不自动取消订阅。真实支付、生产迁移与发布尚须独立验收。
+
+## 保留的 RuoYi-Vue 风格多租户底座
+
+组织与工作区、成员邀请、角色/菜单/部门/岗位、数据范围、审计及系统管理继续保留。协作组把组织功能权限与项目/任务/文件的 READ、WRITE、MANAGE 资源授权组合；组织边界仍由服务端校验和 PostgreSQL RLS 共同约束。计费是新增的核心业务模块，不替代这些底座能力。设计灵感来自中国开源项目 RuoYi-Vue。
+
+
+Windows local build: set `NEXT_LOCAL_BUILD=true`, then run the Web `build` script for standard Next.js output. Docker/Linux default remains standalone. Current billing and preserved multi-tenant evidence: [delivery report](evidence/billing-platform/DELIVERY.md).

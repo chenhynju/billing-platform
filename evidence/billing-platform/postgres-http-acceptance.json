@@ -1,0 +1,209 @@
+{
+  "environment": "isolated Postgres 5547 + non-bypass RLS role + Stripe fixture (no external payment)",
+  "checks": [
+    {
+      "name": "initial migration deploys successfully to a fresh isolated database",
+      "pass": true
+    },
+    {
+      "name": "application role cannot bypass RLS",
+      "pass": true
+    },
+    {
+      "name": "real DB locks reject concurrent over-refund",
+      "pass": true
+    },
+    {
+      "name": "one refund intent and one provider request",
+      "pass": true
+    },
+    {
+      "name": "refund replay returns original persisted operation",
+      "pass": true
+    },
+    {
+      "name": "same key different payload rejected",
+      "pass": true
+    },
+    {
+      "name": "provider timeout preserves UNKNOWN reservation",
+      "pass": true
+    },
+    {
+      "name": "same-intent retry recovers refund",
+      "pass": true
+    },
+    {
+      "name": "unscoped app query is denied by RLS",
+      "pass": true
+    },
+    {
+      "name": "foreign org cannot see invoices",
+      "pass": true
+    },
+    {
+      "name": "cross-org refund creates no intent",
+      "pass": true
+    },
+    {
+      "name": "RLS WITH CHECK rejects foreign insert",
+      "pass": true
+    },
+    {
+      "name": "transaction rollback leaves no partial intent",
+      "pass": true
+    },
+    {
+      "name": "usage acknowledged without claiming invoice/payment",
+      "pass": true
+    },
+    {
+      "name": "financial write and actor/trace audit committed",
+      "pass": true
+    },
+    {
+      "name": "mandatory audit failure rolls back financial intent before external request",
+      "pass": true
+    },
+    {
+      "name": "HTTP tenant owner cannot administer global plans",
+      "pass": true
+    },
+    {
+      "name": "HTTP platform admin without client membership denied",
+      "pass": true
+    },
+    {
+      "name": "HTTP operator reads real persisted invoices",
+      "pass": true
+    },
+    {
+      "name": "HTTP invalid negative usage rejected",
+      "pass": true
+    },
+    {
+      "name": "HTTP operator creates persisted plan draft",
+      "pass": true
+    },
+    {
+      "name": "duplicate plan code returns an actionable conflict",
+      "pass": true
+    },
+    {
+      "name": "HTTP draft edit persists price mapping and revision",
+      "pass": true
+    },
+    {
+      "name": "HTTP plan publishes only after Stripe price validation",
+      "pass": true
+    },
+    {
+      "name": "HTTP published plan rejects configuration mutation",
+      "pass": true
+    },
+    {
+      "name": "concurrent draft edit cannot bypass validated publication revision",
+      "pass": true
+    },
+    {
+      "name": "HTTP invalid webhook signature rejected before DB",
+      "pass": true
+    },
+    {
+      "name": "HTTP signed webhook synchronizes subscription/invoice/refund transaction",
+      "pass": true
+    },
+    {
+      "name": "invoice payment projection includes confirmed refunded amount",
+      "pass": true
+    },
+    {
+      "name": "duplicate signed event persists one receipt",
+      "pass": true
+    },
+    {
+      "name": "signed past-due state revokes paid entitlement",
+      "pass": true
+    },
+    {
+      "name": "signed recovery restores current paid entitlement",
+      "pass": true
+    },
+    {
+      "name": "workspace list remains available to authorized organization owner",
+      "pass": true
+    },
+    {
+      "name": "restricted project is hidden from ungranted member",
+      "pass": true
+    },
+    {
+      "name": "unguarded project detail guess is denied",
+      "pass": true
+    },
+    {
+      "name": "restricted task list is denied",
+      "pass": true
+    },
+    {
+      "name": "restricted file download is denied",
+      "pass": true
+    },
+    {
+      "name": "foreign organization cannot access resources",
+      "pass": true
+    },
+    {
+      "name": "organization owner can create collaboration group",
+      "pass": true
+    },
+    {
+      "name": "collaboration group rejects foreign tenant membership",
+      "pass": true
+    },
+    {
+      "name": "resource READ grant persists",
+      "pass": true
+    },
+    {
+      "name": "READ grant enables project detail",
+      "pass": true
+    },
+    {
+      "name": "READ grant does not allow writes",
+      "pass": true
+    },
+    {
+      "name": "READ grant allows inherited task reads",
+      "pass": true
+    },
+    {
+      "name": "authorized resource websocket room opens",
+      "pass": true
+    },
+    {
+      "name": "revoking grant denies following HTTP requests",
+      "pass": true
+    },
+    {
+      "name": "revoking grant denies websocket re-open",
+      "pass": true
+    },
+    {
+      "name": "second owner can be suspended while another active owner exists",
+      "pass": true
+    },
+    {
+      "name": "last effective organization owner cannot be suspended",
+      "pass": true
+    },
+    {
+      "name": "concurrent owner suspension preserves at least one effective owner",
+      "pass": true
+    },
+    {
+      "name": "RuoYi-style role/menu/department endpoints are preserved",
+      "pass": true
+    }
+  ]
+}
