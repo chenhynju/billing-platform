@@ -1,0 +1,11 @@
+{
+  "httpsEndpoint": "https://billing-api.purelamp.uk/api/v1/billing/stripe/webhook",
+  "status": "passed",
+  "events": [
+    {
+      "eventId": "evt_1USMH3EQmZqkfz2eJIyq4gzv",
+      "type": "invoice.payment_failed",
+      "processed": true
+    }
+  ]
+}

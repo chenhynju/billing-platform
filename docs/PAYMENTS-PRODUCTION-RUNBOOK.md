@@ -72,3 +72,9 @@ Stripe继续验证Test Clock试用/续费失败/补缴，立即升级差额未�
 渠道超时后保留原业务键，不直接重建订单；Stripe事件在后台检查并按原事件重投，PayPal检查官方事件与验签响应，再主动同步。密钥错误、环境混用和金额不一致先停止新建支付链接。
 
 切回本项目上一镜像或关闭新建支付入口，不覆盖数据库旧备份抹掉新付款记录，不删除外部已付款订阅，也不把正在等待的UNKNOWN意图当失败重扣。Live开关关闭会阻止对应外部API调用；停收款前评估Webhook/对账是否也会受影响，保留可读取状态的配置直到存量订单处理完毕。
+
+## 当前沙箱买家操作
+
+PayPal在Developer Dashboard → Testing Tools → Sandbox Accounts选择Personal账号，在⋮ → View/Edit Account查看测试登录信息，再登录本项目PayPal沙箱授权链接批准；该步骤已由用户完成，并已核验USD29测试付款和真实回调。
+
+Stripe无需买家测试账户。使用浏览器“purelamp 沙盒”标签中的本项目Checkout，选择银行卡而非Link快捷登录，输入4242 4242 4242 4242、12/34等未来有效期和任意三位CVC，确认页面处于测试模式、金额USD29/月后提交。测试不发生真实资金移动。完成页面返回后仍须核实渠道会话paid/complete、真实Webhook和本地订阅权益；不能只看返回页。参考[Stripe官方测试卡](https://docs.stripe.com/testing)。

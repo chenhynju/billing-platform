@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "basis": "real providers checkout creation only; payments and webhook pending",
+  "basis": "real providers through public HTTPS; checkout creation only; actual payment and webhook results are recorded in separate evidence files",
   "checks": [
     {
       "name": "deployed database and Redis ready",

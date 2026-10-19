@@ -50,3 +50,7 @@
 本机管理员凭据在忽略目录`.test-runs/deploy/sandbox-access.env`；服务端权限0600。不要提交或粘贴到问题单。支付链接在同目录checkout-links.json，含测试会话能力，仅交给本轮验收人员。
 
 [生产双支付操作手册](../docs/PAYMENTS-PRODUCTION-RUNBOOK.md)。
+
+## DNS及支付闭环更新
+
+用户保存DNS后，Caddy通过有效证书校验签发API证书；Vercel检测CNAME正确，补办前端证书后登录页HTTPS200。公网API ready正常，正式前端Origin预检204。Stripe真实公网事件验签入库；PayPal Sandbox已批准且付款USD29，本地ACTIVE及两个真实已处理回调已核实。旧首次Vercel部署已按用户明确授权删除。用户授权的两封注册邮件已被Resend接受，投递与点击尚待确认；Stripe原托管Checkout仍open/unpaid。

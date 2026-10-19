@@ -1,0 +1,35 @@
+{
+  "paypal": {
+    "id": "I-UTPDWV6WJ394",
+    "status": "ACTIVE",
+    "lastPayment": {
+      "currency_code": "USD",
+      "value": "29.0"
+    },
+    "outstandingBalance": {
+      "currency_code": "USD",
+      "value": "0.0"
+    }
+  },
+  "localPayPalSubscriptions": [
+    {
+      "externalId": "I-UTPDWV6WJ394",
+      "status": "ACTIVE",
+      "provider": "paypal"
+    }
+  ],
+  "realPayPalWebhookEvents": [
+    {
+      "eventId": "WH-4VW223230A350040D-91E91808L9696600B",
+      "type": "PAYMENT.SALE.COMPLETED",
+      "processed": true
+    },
+    {
+      "eventId": "WH-21561993LK379273S-7K0120185Y5434940",
+      "type": "BILLING.SUBSCRIPTION.ACTIVATED",
+      "processed": true
+    }
+  ],
+  "status": "passed",
+  "basis": "Real PayPal Sandbox buyer approval and payment; actual public signed webhooks processed"
+}
