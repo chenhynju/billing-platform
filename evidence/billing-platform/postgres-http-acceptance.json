@@ -1,5 +1,5 @@
 {
-  "environment": "isolated Postgres 5547 + non-bypass RLS role + Stripe fixture (no external payment)",
+  "environment": "isolated Postgres 5548 + non-bypass RLS role + Stripe fixture (no external payment)",
   "checks": [
     {
       "name": "initial migration deploys successfully to a fresh isolated database",
@@ -203,6 +203,118 @@
     },
     {
       "name": "RuoYi-style role/menu/department endpoints are preserved",
+      "pass": true
+    },
+    {
+      "name": "operator creates QUOTA definition with audit",
+      "pass": true
+    },
+    {
+      "name": "operator creates BOOLEAN definition with audit",
+      "pass": true
+    },
+    {
+      "name": "operator creates LIMIT definition with audit",
+      "pass": true
+    },
+    {
+      "name": "operator creates LEVEL definition with audit",
+      "pass": true
+    },
+    {
+      "name": "tenant Owner cannot create global benefit definitions",
+      "pass": true
+    },
+    {
+      "name": "duplicate benefit key conflicts",
+      "pass": true
+    },
+    {
+      "name": "HTTP stores typed benefits and immutable definition snapshots",
+      "pass": true
+    },
+    {
+      "name": "HTTP rejects unknown benefit definitions",
+      "pass": true
+    },
+    {
+      "name": "HTTP rejects invalid quota payload",
+      "pass": true
+    },
+    {
+      "name": "benefit plan publishes after provider validation",
+      "pass": true
+    },
+    {
+      "name": "published benefits cannot be edited",
+      "pass": true
+    },
+    {
+      "name": "authenticated tenant reads its effective benefit snapshot",
+      "pass": true
+    },
+    {
+      "name": "real organization lock prevents concurrent quota overspend",
+      "pass": true
+    },
+    {
+      "name": "quota retry is idempotent",
+      "pass": true
+    },
+    {
+      "name": "quota key conflicts on changed quantity",
+      "pass": true
+    },
+    {
+      "name": "business rollback restores quota",
+      "pass": true
+    },
+    {
+      "name": "unscoped and foreign quota ledger reads are denied",
+      "pass": true
+    },
+    {
+      "name": "quota RLS rejects foreign writes",
+      "pass": true
+    },
+    {
+      "name": "false feature denies business access",
+      "pass": true
+    },
+    {
+      "name": "matching service level grants entitlement check",
+      "pass": true
+    },
+    {
+      "name": "past due paid plan has no custom access",
+      "pass": true
+    },
+    {
+      "name": "expired paid plan has no custom access",
+      "pass": true
+    },
+    {
+      "name": "archiving preserves existing customers benefits",
+      "pass": true
+    },
+    {
+      "name": "copy has independent version and no reused provider price",
+      "pass": true
+    },
+    {
+      "name": "old subscription retains old benefits after copy",
+      "pass": true
+    },
+    {
+      "name": "upgrade retains already consumed monthly quota",
+      "pass": true
+    },
+    {
+      "name": "new UTC month starts a fresh quota bucket",
+      "pass": true
+    },
+    {
+      "name": "customer catalog does not leak provider mappings",
       "pass": true
     }
   ]

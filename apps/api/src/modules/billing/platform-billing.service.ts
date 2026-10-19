@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService, TxClient } from '../../prisma/prisma.service';
 import { StripeBillingService } from './stripe.service';
 import { PlanConfigDto, UsageDto, RefundDto, CouponDto } from './dto/platform-billing.dto';
+import { normalizeBenefits } from './benefits';
 
 export interface BillingActor { id: string; traceId: string; }
 const json = (v: unknown) => JSON.parse(JSON.stringify(v)) as Prisma.InputJsonValue;
@@ -39,6 +40,7 @@ export class PlatformBillingService {
     }
   }
   async editPlan(orgId: string, id: string, dto: PlanConfigDto, actor: BillingActor) {
+    const benefits = json(normalizeBenefits(dto.benefits ?? {}, (Object.keys(dto.benefits ?? {}).length ? await this.prisma.benefitDefinition.findMany() : [])));
     if (Object.values(dto.features).some(v => typeof v !== 'boolean')) throw new BadRequestException('权益开关必须为布尔值');
     if (!!dto.stripeMeteredPriceId !== !!dto.meterEventName || (!!dto.meterEventName !== (dto.usageUnitAmount > 0))) throw new BadRequestException('按量价格、计量事件名和正数单价必须同时配置');
     return this.catalogWrite(() => this.prisma.withOrg(orgId, async tx => {
@@ -46,18 +48,19 @@ export class PlatformBillingService {
       const before = await tx.plan.findUniqueOrThrow({ where: { id } });
       if (before.publication !== 'DRAFT') throw new ConflictException('只有未发布草稿可以编辑；调价请创建新版本');
       if (before.code !== dto.code) throw new ConflictException('版本编码创建后不能更改');
-      const { monthlyMinor, yearlyMinor, ...rest } = dto;
-      const updated = await tx.plan.update({ where: { id }, data: { ...rest, revision: { increment: 1 }, features: json(dto.features), priceMonthly: new Prisma.Decimal(monthlyMinor).div(100), priceYearly: new Prisma.Decimal(yearlyMinor).div(100), stripeMonthlyPriceId: dto.stripeMonthlyPriceId ?? null, stripeYearlyPriceId: dto.stripeYearlyPriceId ?? null, stripeMeteredPriceId: dto.stripeMeteredPriceId ?? null, meterEventName: dto.meterEventName ?? null } });
+      const { monthlyMinor, yearlyMinor, benefits: _benefits, ...rest } = dto;
+      const updated = await tx.plan.update({ where: { id }, data: { ...rest, benefits, revision: { increment: 1 }, features: json(dto.features), priceMonthly: new Prisma.Decimal(monthlyMinor).div(100), priceYearly: new Prisma.Decimal(yearlyMinor).div(100), stripeMonthlyPriceId: dto.stripeMonthlyPriceId ?? null, stripeYearlyPriceId: dto.stripeYearlyPriceId ?? null, stripeMeteredPriceId: dto.stripeMeteredPriceId ?? null, meterEventName: dto.meterEventName ?? null } });
       await this.audit(tx, orgId, actor, 'billing:plan_edit', id, before, updated);
       return updated;
     }));
   }
   async createPlan(orgId: string, dto: PlanConfigDto, actor: BillingActor) {
+    const benefits = json(normalizeBenefits(dto.benefits ?? {}, (Object.keys(dto.benefits ?? {}).length ? await this.prisma.benefitDefinition.findMany() : [])));
     if (Object.values(dto.features).some(v => typeof v !== 'boolean')) throw new BadRequestException('权益开关必须为布尔值');
     if (!!dto.stripeMeteredPriceId !== !!dto.meterEventName || (!!dto.meterEventName !== (dto.usageUnitAmount > 0))) throw new BadRequestException('按量价格、计量事件名和正数单价必须同时配置');
     return this.catalogWrite(() => this.prisma.withOrg(orgId, async tx => {
-      const { monthlyMinor, yearlyMinor, ...rest } = dto;
-      const plan = await tx.plan.create({ data: { ...rest, features: json(dto.features), priceMonthly: new Prisma.Decimal(monthlyMinor).div(100), priceYearly: new Prisma.Decimal(yearlyMinor).div(100), publication: 'DRAFT' } });
+      const { monthlyMinor, yearlyMinor, benefits: _benefits, ...rest } = dto;
+      const plan = await tx.plan.create({ data: { ...rest, benefits, features: json(dto.features), priceMonthly: new Prisma.Decimal(monthlyMinor).div(100), priceYearly: new Prisma.Decimal(yearlyMinor).div(100), publication: 'DRAFT' } });
       await this.audit(tx, orgId, actor, 'billing:plan_create', plan.id, null, plan);
       return plan;
     }));

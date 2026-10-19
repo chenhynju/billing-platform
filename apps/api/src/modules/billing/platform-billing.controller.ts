@@ -7,12 +7,16 @@ import { CurrentOrg, OrgContext } from '../../common/decorators/current-org.deco
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PlatformBillingService } from './platform-billing.service';
 import { StripeBillingService } from './stripe.service';
+import { BenefitsService } from './benefits.service';
+import { BenefitDefinitionDto } from './dto/platform-billing.dto';
 import { BillingCheckoutDto, CouponDto, PlanConfigDto, RefundDto, UsageDto } from './dto/platform-billing.dto';
 
 @Controller('admin/billing')
 @UseGuards(PlatformAdminGuard, OrgContextGuard)
 export class PlatformBillingController {
-  constructor(private readonly billing: PlatformBillingService, private readonly stripe: StripeBillingService, private readonly prisma: PrismaService) {}
+  constructor(private readonly billing: PlatformBillingService, private readonly stripe: StripeBillingService, private readonly prisma: PrismaService, private readonly benefits: BenefitsService) {}
+  @Get('benefit-definitions') definitions() { return this.benefits.definitions(); }
+  @Post('benefit-definitions') define(@Body() dto: BenefitDefinitionDto, @CurrentOrg() org: OrgContext, @CurrentUser() user: { id: string }, @Req() req: Request) { return this.benefits.create(org.organizationId, dto, { id: user.id, traceId: req.traceId }); }
   @Post('portal') async portal(@CurrentOrg() org: OrgContext) {
     const row = await this.prisma.withOrg(org.organizationId, tx => tx.organization.findUniqueOrThrow({ where: { id: org.organizationId } }));
     if (!row.stripeCustomerId) throw new BadRequestException('客户尚未关联 Stripe');

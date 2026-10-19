@@ -22,6 +22,7 @@ const prisma = new PrismaClient({
 // 标准租户表：仅按 organization_id 隔离
 const STANDARD_TABLES = [
   'org_workspace',
+  'bill_benefit_usage',
   'sys_dept',
   'sys_post',
   'prj_project',

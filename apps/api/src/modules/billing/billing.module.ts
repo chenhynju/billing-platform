@@ -9,6 +9,7 @@ import { StripeBillingService } from './stripe.service';
 import { CheckoutCoordinator } from './checkout-coordinator.service';
 import { PlatformBillingController } from './platform-billing.controller';
 import { PlatformBillingService } from './platform-billing.service';
+import { BenefitsService } from './benefits.service';
 
-@Module({ imports: [AuditModule, RealtimeModule], controllers: [BillingController, StripeController, PlatformBillingController], providers: [WebhookIngestService, BillingLifecycleService, StripeBillingService, CheckoutCoordinator, PlatformBillingService] })
+@Module({ imports: [AuditModule, RealtimeModule], controllers: [BillingController, StripeController, PlatformBillingController], providers: [WebhookIngestService, BillingLifecycleService, StripeBillingService, CheckoutCoordinator, PlatformBillingService, BenefitsService], exports: [BenefitsService] })
 export class BillingModule {}

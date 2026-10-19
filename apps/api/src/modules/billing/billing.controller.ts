@@ -26,6 +26,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { WebhookIngestService } from './webhook-ingest.service';
 import { BillingLifecycleService } from './billing-lifecycle.service';
 import { RealtimeEventsService } from '../realtime/realtime-events.service';
+import { BenefitsService } from './benefits.service';
 
 @Controller('billing')
 export class BillingController {
@@ -36,7 +37,12 @@ export class BillingController {
     private readonly ingest: WebhookIngestService,
     private readonly lifecycle: BillingLifecycleService,
     private readonly realtime: RealtimeEventsService,
+    private readonly benefits: BenefitsService,
   ) {}
+
+  @Get('benefits')
+  @UseGuards(OrgContextGuard)
+  benefitsOverview(@CurrentOrg() org: OrgContext) { return this.benefits.overview(org.organizationId); }
 
   /** 可购套餐（全局） */
   @Public()
@@ -44,6 +50,7 @@ export class BillingController {
   plans() {
     return this.prisma.plan.findMany({
       where: { status: 'NORMAL', publication: 'PUBLISHED' },
+      select: { code: true, name: true, priceMonthly: true, priceYearly: true, currency: true, seatsIncluded: true, aiCredits: true, maxProjects: true, storageGb: true, features: true, benefits: true },
       orderBy: { priceMonthly: 'asc' },
     });
   }

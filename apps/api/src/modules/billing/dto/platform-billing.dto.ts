@@ -1,4 +1,4 @@
-import { IsIn, IsInt, IsISO8601, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsIn, IsInt, IsISO8601, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 export class PlanConfigDto {
   @IsString() @Matches(/^[A-Z][A-Z0-9_-]{1,39}$/) code: string;
@@ -11,11 +11,20 @@ export class PlanConfigDto {
   @IsInt() @Min(1) @Max(1000000) maxProjects: number;
   @IsInt() @Min(0) @Max(1000000) storageGb: number;
   @IsObject() features: Record<string, boolean>;
+  @IsOptional() @IsObject() benefits?: Record<string, { value: boolean | number | string | null; period?: 'MONTH' }>;
   @IsOptional() @IsString() @Matches(/^price_\w+$/) stripeMonthlyPriceId?: string;
   @IsOptional() @IsString() @Matches(/^price_\w+$/) stripeYearlyPriceId?: string;
   @IsOptional() @IsString() @Matches(/^price_\w+$/) stripeMeteredPriceId?: string;
   @IsOptional() @IsString() @Matches(/^[a-zA-Z][a-zA-Z0-9_]{0,79}$/) meterEventName?: string;
   @IsInt() @Min(0) @Max(100000000) usageUnitAmount: number;
+}
+
+export class BenefitDefinitionDto {
+  @IsString() @Matches(/^[a-z][a-z0-9_]{1,59}$/) key: string;
+  @IsString() @MinLength(1) @MaxLength(80) name: string;
+  @IsIn(['BOOLEAN', 'LIMIT', 'QUOTA', 'LEVEL']) kind: string;
+  @IsOptional() @IsString() @MaxLength(20) unit?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsString({ each: true }) @MaxLength(40, { each: true }) options?: string[];
 }
 export class UsageDto {
   @IsString() @MinLength(8) @MaxLength(100) key: string;

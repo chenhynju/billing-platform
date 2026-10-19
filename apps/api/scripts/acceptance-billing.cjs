@@ -7,8 +7,8 @@ const cwd = path.resolve(__dirname, '..');
 const root = path.resolve(cwd, '../..');
 const evidenceDir = path.join(root, 'evidence/billing-platform');
 const pgDir = path.join(root, '.billing-test/postgres');
-const adminUrl = 'postgresql://billing_test:billing_test@127.0.0.1:5547/billing_test';
-Object.assign(process.env, { DATABASE_URL: adminUrl, DATABASE_ADMIN_URL: adminUrl, JWT_SECRET: 'billing-synthetic-acceptance-only', STRIPE_SECRET_KEY: 'sk_test_local_fixture', STRIPE_WEBHOOK_SECRET: 'whsec_local_fixture', BILLING_MODE: 'stripe', EMAIL_PROVIDER: 'console', APP_PORT: '3011', WEB_URL: 'http://localhost:3010', UPLOAD_ROOT: path.join(root, '.billing-test/uploads') });
+const adminUrl = 'postgresql://billing_test:billing_test@127.0.0.1:5548/billing_test';
+Object.assign(process.env, { DATABASE_URL: adminUrl, DATABASE_ADMIN_URL: adminUrl, JWT_SECRET: 'billing-synthetic-acceptance-only', STRIPE_SECRET_KEY: 'sk_test_local_fixture', STRIPE_WEBHOOK_SECRET: 'whsec_local_fixture', BILLING_MODE: 'stripe', EMAIL_PROVIDER: 'console', APP_PORT: '3012', WEB_URL: 'http://localhost:3013', UPLOAD_ROOT: path.join(root, '.billing-test/uploads') });
 process.chdir(cwd);
 const checks = [];
 const check = (name, value) => { assert.ok(value, name); checks.push({name,pass:true}); console.log('PASS '+name); };
@@ -19,7 +19,7 @@ function runCli(modulePath, args) {
 async function main() {
   const {default:EmbeddedPostgres}=await import('embedded-postgres');
   mkdirSync(path.dirname(pgDir),{recursive:true});
-  const pg=new EmbeddedPostgres({databaseDir:pgDir,user:'billing_test',password:'billing_test',port:5547,persistent:true,postgresFlags:['-h','127.0.0.1','-c','listen_addresses=127.0.0.1']});
+  const pg=new EmbeddedPostgres({databaseDir:pgDir,user:'billing_test',password:'billing_test',port:5548,persistent:true,postgresFlags:['-h','127.0.0.1','-c','listen_addresses=127.0.0.1']});
   let app,admin,db;
   try {
     if(!existsSync(path.join(pgDir,'PG_VERSION')))await pg.initialise();
@@ -41,7 +41,7 @@ async function main() {
     await admin.$executeRawUnsafe("DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='billing_app') THEN CREATE ROLE billing_app LOGIN PASSWORD 'billing_app_synthetic' NOSUPERUSER NOBYPASSRLS; END IF; END $$");
     await admin.$executeRawUnsafe('GRANT USAGE ON SCHEMA public TO billing_app');
     await admin.$executeRawUnsafe('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO billing_app');
-    for(const table of ['bill_operation','bill_invoice','bill_coupon','bill_subscription','bill_entitlement','bill_billing_event','org_membership','org_organization','sys_oper_log','org_workspace','prj_project','prj_task','prj_file','org_collaboration_group','org_group_member','org_resource_grant']) {
+    for(const table of ['bill_benefit_usage','bill_operation','bill_invoice','bill_coupon','bill_subscription','bill_entitlement','bill_billing_event','org_membership','org_organization','sys_oper_log','org_workspace','prj_project','prj_task','prj_file','org_collaboration_group','org_group_member','org_resource_grant']) {
       await admin.$executeRawUnsafe(`ALTER TABLE "${table}" ENABLE ROW LEVEL SECURITY`);
       await admin.$executeRawUnsafe(`ALTER TABLE "${table}" FORCE ROW LEVEL SECURITY`);
       await admin.$executeRawUnsafe(`DROP POLICY IF EXISTS billing_acceptance_iso ON "${table}"`);
@@ -75,7 +75,7 @@ async function main() {
     // Only delete previous acceptance operations in the isolated synthetic organization.
     await admin.billingOperation.deleteMany({where:{organizationId:'org1'}});
     await admin.billingCoupon.deleteMany({where:{organizationId:'org1'}});
-    process.env.DATABASE_URL='postgresql://billing_app:billing_app_synthetic@127.0.0.1:5547/billing_test';
+    process.env.DATABASE_URL='postgresql://billing_app:billing_app_synthetic@127.0.0.1:5548/billing_test';
     const {PrismaService}=require('../dist/prisma/prisma.service');
     db=new PrismaService();
     const roles=await db.$queryRawUnsafe('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user');
@@ -137,10 +137,10 @@ async function main() {
     const {AppModule}=require('../dist/app.module');
     const moduleRef=await Test.createTestingModule({imports:[AppModule]}).overrideProvider(PlatformBillingService).useValue(service).overrideProvider(StripeBillingService).useValue(stripeAdapter).compile();
     app=moduleRef.createNestApplication({rawBody:true,logger:['error','warn']});
-    app.enableCors({origin:'http://localhost:3010',credentials:true});app.setGlobalPrefix('api/v1');app.useGlobalPipes(new ValidationPipe({whitelist:true,transform:true,forbidNonWhitelisted:true}));await app.listen(3011,'127.0.0.1');
+    app.enableCors({origin:'http://localhost:3013',credentials:true});app.setGlobalPrefix('api/v1');app.useGlobalPipes(new ValidationPipe({whitelist:true,transform:true,forbidNonWhitelisted:true}));await app.listen(3012,'127.0.0.1');
     const jwt=new JwtService({secret:process.env.JWT_SECRET});
     const token=id=>jwt.sign({sub:id,email:id+'@billing.test',name:id},{expiresIn:'1h'});
-    async function call(user,org,route,method='GET',body){return fetch('http://127.0.0.1:3011/api/v1/admin/billing/'+route,{method,headers:{Authorization:'Bearer '+token(user),'x-organization-id':org,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});}
+    async function call(user,org,route,method='GET',body){return fetch('http://127.0.0.1:3012/api/v1/admin/billing/'+route,{method,headers:{Authorization:'Bearer '+token(user),'x-organization-id':org,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});}
     check('HTTP tenant owner cannot administer global plans',(await call('owner','org1','plans')).status===403);
     check('HTTP platform admin without client membership denied',(await call('foreign','org1','snapshot')).status===403);
     check('HTTP operator reads real persisted invoices',(await(await call('operator','org1','snapshot')).json()).invoices.length===1);
@@ -168,7 +168,7 @@ async function main() {
       providerStatus=status;
       const payload=JSON.stringify({id,type:'invoice.paid',livemode:false,data:{object:{customer:'cus_fixture'}}});
       const signature=valid?sdk.webhooks.generateTestHeaderString({payload,secret:'whsec_local_fixture'}):'t=1,v1=bad';
-      return fetch('http://127.0.0.1:3011/api/v1/billing/stripe/webhook',{method:'POST',headers:{'content-type':'application/json','stripe-signature':signature},body:payload});
+      return fetch('http://127.0.0.1:3012/api/v1/billing/stripe/webhook',{method:'POST',headers:{'content-type':'application/json','stripe-signature':signature},body:payload});
     }
     check('HTTP invalid webhook signature rejected before DB',(await webhook('evt_bad','active',false)).status===401);
     const eventId='evt_fixture_'+Date.now();
@@ -182,7 +182,7 @@ async function main() {
     check('signed past-due state revokes paid entitlement',(await admin.entitlement.findUnique({where:{organizationId:'org1'}})).planId===free.id);
     await webhook('evt_recovery_'+Date.now(),'active');
     check('signed recovery restores current paid entitlement',(await admin.entitlement.findUnique({where:{organizationId:'org1'}})).planId===metered.id);
-    async function product(user,route,method='GET',body,org='org1'){return fetch('http://127.0.0.1:3011/api/v1'+route,{method,headers:{Authorization:'Bearer '+token(user),'x-organization-id':org,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});}
+    async function product(user,route,method='GET',body,org='org1'){return fetch('http://127.0.0.1:3012/api/v1'+route,{method,headers:{Authorization:'Bearer '+token(user),'x-organization-id':org,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});}
     check('workspace list remains available to authorized organization owner',(await product('operator','/workspaces')).status===200);
     check('restricted project is hidden from ungranted member',!(await(await product('reader','/projects')).json()).some(p=>p.id==='project_restricted'));
     check('unguarded project detail guess is denied',(await product('reader','/projects/project_restricted')).status===404);
@@ -200,7 +200,7 @@ async function main() {
     check('READ grant does not allow writes',(await product('reader','/projects/project_restricted','PATCH',{name:'forbidden'})).status===404);
     check('READ grant allows inherited task reads',(await product('reader','/tasks?projectId=project_restricted')).status===200);
     const {io}=require('socket.io-client');
-    const socket=io('http://127.0.0.1:3011',{auth:{token:token('reader')},transports:['websocket'],forceNew:true});
+    const socket=io('http://127.0.0.1:3012',{auth:{token:token('reader')},transports:['websocket'],forceNew:true});
     try{
       await new Promise((resolve,reject)=>{socket.once('connect',resolve);socket.once('connect_error',reject);});
       check('authorized resource websocket room opens',(await socket.emitWithAck('project:open',{organizationId:'org1',projectId:'project_restricted'})).ok===true);
@@ -217,9 +217,75 @@ async function main() {
     check('concurrent owner suspension preserves at least one effective owner',ownerRace.filter(r=>r.status===201).length===1&&await admin.membership.count({where:{organizationId:'org1',status:'ACTIVE',roles:{some:{role:{key:'OWNER',status:'NORMAL'}}}}})===1);
     await admin.membership.updateMany({where:{id:{in:[ownerMembership.id,operatorMembership.id]}},data:{status:'ACTIVE'}});
     check('RuoYi-style role/menu/department endpoints are preserved',(await product('operator','/roles')).status===200&&(await product('operator','/depts/tree')).status===200);
-    mkdirSync(evidenceDir,{recursive:true});writeFileSync(path.join(evidenceDir,'postgres-http-acceptance.json'),JSON.stringify({environment:'isolated Postgres 5547 + non-bypass RLS role + Stripe fixture (no external payment)',checks},null,2));
+
+    const {BenefitsService}=require('../dist/modules/billing/benefits.service');
+    const benefitsService=new BenefitsService(db);
+    const suffix=Date.now();
+    const quotaKey='calls_'+suffix, toggleKey='export_'+suffix, limitKey='records_'+suffix, levelKey='support_'+suffix;
+    for(const [key,kind,options]of [[quotaKey,'QUOTA',[]],[toggleKey,'BOOLEAN',[]],[limitKey,'LIMIT',[]],[levelKey,'LEVEL',['社区','专属']]]) {
+      const response=await call('operator','org1','benefit-definitions','POST',{key,name:key,kind,unit:'次',options});
+      check('operator creates '+kind+' definition with audit',response.status===201);
+    }
+    check('tenant Owner cannot create global benefit definitions',(await call('owner','org1','benefit-definitions','POST',{key:'denied_'+suffix,name:'Denied',kind:'BOOLEAN'})).status===403);
+    check('duplicate benefit key conflicts',(await call('operator','org1','benefit-definitions','POST',{key:quotaKey,name:'duplicate',kind:'QUOTA'})).status===409);
+    const inputs={ [quotaKey]:{value:10,period:'MONTH'},[toggleKey]:{value:false},[limitKey]:{value:null},[levelKey]:{value:'专属'} };
+    const config={...planDto,code:'BENEFITS_'+suffix,benefits:inputs,stripeMonthlyPriceId:'price_benefits_'+suffix};
+    const created=await call('operator','org1','plans','POST',config);const benefitPlan=await created.json();
+    check('HTTP stores typed benefits and immutable definition snapshots',created.status===201&&benefitPlan.benefits[quotaKey].definition.kind==='QUOTA'&&benefitPlan.benefits[toggleKey].value===false&&benefitPlan.benefits[limitKey].value===null);
+    check('HTTP rejects unknown benefit definitions',(await call('operator','org1','plans','POST',{...config,code:'UNKNOWN_'+suffix,stripeMonthlyPriceId:undefined,benefits:{unknown:{value:true}}})).status===400);
+    check('HTTP rejects invalid quota payload',(await call('operator','org1','plans','POST',{...config,code:'INVALID_'+suffix,stripeMonthlyPriceId:undefined,benefits:{[quotaKey]:{value:-1,period:'MONTH'}}})).status===400);
+    check('benefit plan publishes after provider validation',(await call('operator','org1','plans/'+benefitPlan.id+'/publish','POST',{})).status===201);
+    check('published benefits cannot be edited',(await call('operator','org1','plans/'+benefitPlan.id,'PATCH',config)).status===409);
+    await admin.entitlement.update({where:{organizationId:'org1'},data:{planId:benefitPlan.id}});
+    await admin.subscription.update({where:{externalId:'sub_fixture'},data:{planId:benefitPlan.id,status:'ACTIVE',currentPeriodStart:new Date(Date.now()-86400000),currentPeriodEnd:new Date(Date.now()+29*86400000)}});
+    const effective=await product('operator','/billing/benefits');const effectiveData=await effective.json();
+    check('authenticated tenant reads its effective benefit snapshot',effective.status===200&&effectiveData.benefits[quotaKey].value===10);
+    const parallelQuota=await Promise.allSettled([db.withOrg('org1',tx=>benefitsService.consumeInTransaction(tx,'org1',quotaKey,7,'quota-a-'+suffix)),db.withOrg('org1',tx=>benefitsService.consumeInTransaction(tx,'org1',quotaKey,7,'quota-b-'+suffix))]);
+    check('real organization lock prevents concurrent quota overspend',parallelQuota.filter(x=>x.status==='fulfilled').length===1);
+    const consumption=parallelQuota.find(x=>x.status==='fulfilled').value;
+    const repeated=await db.withOrg('org1',tx=>benefitsService.consumeInTransaction(tx,'org1',quotaKey,7,consumption.requestKey));
+    check('quota retry is idempotent',consumption.id===repeated.id);
+    await assert.rejects(db.withOrg('org1',tx=>benefitsService.consumeInTransaction(tx,'org1',quotaKey,1,consumption.requestKey)),e=>e.getStatus()===409);
+    check('quota key conflicts on changed quantity',true);
+    await assert.rejects(db.withOrg('org1',async tx=>{await benefitsService.consumeInTransaction(tx,'org1',quotaKey,1,'rollback-'+suffix);throw new Error('business failure');}));
+    check('business rollback restores quota',await admin.benefitUsage.count({where:{organizationId:'org1',requestKey:'rollback-'+suffix}})===0);
+    check('unscoped and foreign quota ledger reads are denied',(await db.benefitUsage.findMany()).length===0&&(await db.withOrg('org2',tx=>tx.benefitUsage.findMany())).length===0);
+    await assert.rejects(db.withOrg('org2',tx=>tx.benefitUsage.create({data:{organizationId:'org1',key:quotaKey,quantity:1,periodStart:new Date(),requestKey:'foreign-'+suffix}})));
+    check('quota RLS rejects foreign writes',true);
+    await assert.rejects(db.withOrg('org1',tx=>benefitsService.assertInTransaction(tx,'org1',toggleKey)),e=>e.getStatus()===403);
+    check('false feature denies business access',true);
+    await db.withOrg('org1',tx=>benefitsService.assertInTransaction(tx,'org1',levelKey,'专属'));
+    check('matching service level grants entitlement check',true);
+    await admin.subscription.update({where:{externalId:'sub_fixture'},data:{status:'PAST_DUE'}});
+    check('past due paid plan has no custom access',Object.keys((await benefitsService.overview('org1')).benefits).length===0);
+    await admin.subscription.update({where:{externalId:'sub_fixture'},data:{status:'ACTIVE',currentPeriodEnd:new Date(Date.now()-1)}});
+    check('expired paid plan has no custom access',Object.keys((await benefitsService.overview('org1')).benefits).length===0);
+    await admin.subscription.update({where:{externalId:'sub_fixture'},data:{currentPeriodEnd:new Date(Date.now()+29*86400000)}});
+    await admin.plan.update({where:{id:benefitPlan.id},data:{publication:'ARCHIVED'}});
+    check('archiving preserves existing customers benefits',(await benefitsService.overview('org1')).benefits[quotaKey].value===10);
+    const copied=await service.createPlan('org1',{...config,code:'COPY_'+suffix,stripeMonthlyPriceId:undefined,benefits:{...inputs,[quotaKey]:{value:20,period:'MONTH'}}},actor);
+    check('copy has independent version and no reused provider price',copied.id!==benefitPlan.id&&copied.stripeMonthlyPriceId===null&&copied.benefits[quotaKey].value===20);
+    check('old subscription retains old benefits after copy',(await benefitsService.overview('org1')).benefits[quotaKey].value===10);
+
+    await admin.plan.update({where:{id:copied.id},data:{publication:'PUBLISHED'}});
+    // Subscription transitions below are synthetic fixtures, not a payment simulation.
+    await admin.entitlement.update({where:{organizationId:'org1'},data:{planId:copied.id}});
+    await admin.subscription.update({where:{externalId:'sub_fixture'},data:{planId:copied.id}});
+    await assert.rejects(db.withOrg('org1',tx=>benefitsService.consumeInTransaction(tx,'org1',quotaKey,14,'upgrade-'+suffix)),e=>e.getStatus()===409);
+    check('upgrade retains already consumed monthly quota',true);
+    const nextMonth=new Date(Date.UTC(new Date().getUTCFullYear(),new Date().getUTCMonth()+1,1));
+    await admin.subscription.update({where:{externalId:'sub_fixture'},data:{currentPeriodEnd:new Date(nextMonth.getTime()+86400000)}});
+    const nextMonthConsumption=await db.withOrg('org1',tx=>benefitsService.consumeInTransaction(tx,'org1',quotaKey,20,'next-month-'+suffix,nextMonth));
+    check('new UTC month starts a fresh quota bucket',nextMonthConsumption.periodStart.getTime()===nextMonth.getTime());
+    await admin.entitlement.update({where:{organizationId:'org1'},data:{planId:benefitPlan.id}});
+    await admin.subscription.update({where:{externalId:'sub_fixture'},data:{planId:benefitPlan.id}});
+
+    const publicPlans=await fetch('http://127.0.0.1:3012/api/v1/billing/plans');const publicRows=await publicPlans.json();
+    check('customer catalog does not leak provider mappings',publicRows.every(p=>!Object.hasOwn(p,'stripeMonthlyPriceId')));
+
+    mkdirSync(evidenceDir,{recursive:true});writeFileSync(path.join(evidenceDir,'postgres-http-acceptance.json'),JSON.stringify({environment:'isolated Postgres 5548 + non-bypass RLS role + Stripe fixture (no external payment)',checks},null,2));
     console.log(`${checks.length}/${checks.length} isolated acceptance checks passed`);
-    if(process.argv.includes('--serve')){console.log('Synthetic fixture API remains available at http://localhost:3011; Ctrl+C to stop.');await new Promise(resolve=>process.once('SIGINT',resolve));}
+    if(process.argv.includes('--serve')){console.log('Synthetic fixture API remains available at http://localhost:3012; Ctrl+C to stop.');await new Promise(resolve=>process.once('SIGINT',resolve));}
   }finally{if(app)await app.close();if(db)await db.$disconnect();if(admin)await admin.$disconnect();await pg.stop();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

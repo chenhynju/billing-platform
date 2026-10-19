@@ -143,6 +143,7 @@ model Organization {
   billingOperations BillingOperation[]
   billingInvoices BillingInvoice[]
   billingCoupons BillingCoupon[]
+  benefitUsages BenefitUsage[]
   collaborationGroups CollaborationGroup[]
   resourceGrants ResourceGrant[]
   @@map("org_organization")
@@ -444,6 +445,7 @@ model Plan {
   maxProjects   Int      @map("max_projects")
   storageGb     Int      @map("storage_gb")
   features      Json
+  benefits      Json @default("{}")
   status        CommonStatus @default(NORMAL)
 
   organizations Organization[]
@@ -459,6 +461,32 @@ model Plan {
   meterEventName String? @map("meter_event_name")
   usageUnitAmount Int @default(0) @map("usage_unit_amount")
   @@map("bill_plan")
+}
+
+model BenefitDefinition {
+  key String @id
+  name String
+  kind String
+  unit String @default("")
+  options Json @default("[]")
+  createdAt DateTime @default(now()) @map("created_at")
+  usages BenefitUsage[]
+  @@map("bill_benefit_definition")
+}
+
+model BenefitUsage {
+  id String @id @default(cuid())
+  organizationId String @map("organization_id")
+  key String
+  periodStart DateTime @map("period_start")
+  requestKey String @map("request_key")
+  quantity Int
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  definition BenefitDefinition @relation(fields: [key], references: [key])
+  createdAt DateTime @default(now()) @map("created_at")
+  @@unique([organizationId, requestKey], map: "bill_benefit_usage_org_request")
+  @@index([organizationId, key, periodStart], map: "bill_benefit_usage_period")
+  @@map("bill_benefit_usage")
 }
 
 model Subscription {

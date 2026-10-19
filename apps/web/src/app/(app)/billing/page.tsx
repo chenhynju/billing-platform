@@ -4,14 +4,15 @@ import { CreditCard, FileText, Layers3, RefreshCw, Plus, TicketPercent, Activity
 import { Card, Button, Badge, Input, Field, Select, Modal, Empty } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
+import { BenefitDefinitions, BenefitEditor, BenefitMatrix, BenefitInputs, Definition } from '@/components/billing-benefits';
 
 type Row = Record<string, any>;
-const tabs = ['套餐配置', '客户订阅', '用量计费', '优惠券', '账单与退款', '事件与对账'] as const;
+const tabs = ['套餐配置', '权益目录', '权益矩阵', '客户订阅', '用量计费', '优惠券', '账单与退款', '事件与对账'] as const;
 type Tab = typeof tabs[number];
 const label: Record<string, string> = { DRAFT: '草稿', PUBLISHED: '已发布', ARCHIVED: '已归档', LEGACY: '历史套餐', ACTIVE: '生效中', PAST_DUE: '逾期', CANCELED: '已取消', PENDING: '待确认', UNKNOWN: '结果待核对', SUBMITTED: '已提交计量', SUCCEEDED: '已完成', FAILED: '失败', paid: '已支付', open: '待支付', draft: '草稿', refunded: '已退款', partially_refunded: '部分退款', unpaid: '未支付', failed: '支付失败' };
 const money = (minor: number, currency = 'usd') => new Intl.NumberFormat('zh-CN', { style: 'currency', currency }).format(minor / 100);
 const message = (e: any) => { const m = e.response?.data?.message; return Array.isArray(m) ? m.join('；') : m ?? e.message ?? '请求失败'; };
-const initialPlan = { code: '', name: '', monthlyMinor: 2900, yearlyMinor: 29000, currency: 'usd', seatsIncluded: 5, aiCredits: 100000, maxProjects: 20, storageGb: 10, features: { audit: true }, stripeMonthlyPriceId: '', stripeYearlyPriceId: '', stripeMeteredPriceId: '', meterEventName: '', usageUnitAmount: 0 };
+const initialPlan = { code: '', name: '', monthlyMinor: 2900, yearlyMinor: 29000, currency: 'usd', seatsIncluded: 5, aiCredits: 100000, maxProjects: 20, storageGb: 10, features: { audit: true } as Record<string, boolean>, benefits: {} as BenefitInputs, stripeMonthlyPriceId: '', stripeYearlyPriceId: '', stripeMeteredPriceId: '', meterEventName: '', usageUnitAmount: 0 };
 
 export default function BillingPage() {
   const user = useAuthStore(s => s.user);
@@ -19,6 +20,7 @@ export default function BillingPage() {
   const organizations = useAuthStore(s => s.organizations);
   const [tab, setTab] = useState<Tab>('套餐配置');
   const [plans, setPlans] = useState<Row[]>([]);
+  const [definitions, setDefinitions] = useState<Definition[]>([]);
   const [data, setData] = useState<Row>({ subscriptions: [], invoices: [], operations: [], coupons: [], events: [] });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -36,9 +38,9 @@ export default function BillingPage() {
     if (!user?.isPlatformAdmin || !orgId) { setLoading(false); return; }
     const generation = ++request.current;
     try {
-      const [p, s] = await Promise.all([api.get('/admin/billing/plans'), api.get('/admin/billing/snapshot')]);
+      const [p, s, d] = await Promise.all([api.get('/admin/billing/plans'), api.get('/admin/billing/snapshot'), api.get('/admin/billing/benefit-definitions')]);
       if (!active.current || generation !== request.current) return;
-      setPlans(p.data); setData(s.data); setError('');
+      setPlans(p.data); setData(s.data); setDefinitions(d.data); setError('');
     } catch (e) { if (active.current && generation === request.current) setError(message(e)); }
     finally { if (active.current && generation === request.current) setLoading(false); }
   }, [user?.isPlatformAdmin, orgId]);
@@ -56,7 +58,7 @@ export default function BillingPage() {
     finally { if (active.current) setBusy(false); }
   }
   function open(kind: NonNullable<typeof modal>, row?: Row) {
-    setError(''); setEditId(kind === 'plan' && row ? row.id : null); setPlan(row && kind === 'plan' ? { ...initialPlan, ...row, monthlyMinor: Math.round(Number(row.priceMonthly) * 100), yearlyMinor: Math.round(Number(row.priceYearly) * 100), stripeMonthlyPriceId: row.stripeMonthlyPriceId ?? '', stripeYearlyPriceId: row.stripeYearlyPriceId ?? '', stripeMeteredPriceId: row.stripeMeteredPriceId ?? '', meterEventName: row.meterEventName ?? '' } : { ...initialPlan, features: { audit: true } });
+    setError(''); setEditId(kind === 'plan' && row ? row.id : null); setPlan(row && kind === 'plan' ? { ...initialPlan, ...row, benefits: Object.fromEntries(Object.entries(row.benefits ?? {}).map(([key, item]: [string, any]) => [key, { value: item.value, ...(item.period ? { period: item.period } : {}) }])), monthlyMinor: Math.round(Number(row.priceMonthly) * 100), yearlyMinor: Math.round(Number(row.priceYearly) * 100), stripeMonthlyPriceId: row.stripeMonthlyPriceId ?? '', stripeYearlyPriceId: row.stripeYearlyPriceId ?? '', stripeMeteredPriceId: row.stripeMeteredPriceId ?? '', meterEventName: row.meterEventName ?? '' } : { ...initialPlan, features: { audit: true } });
     setDraft({ key: crypto.randomUUID(), code: '', percentOff: 20, maxRedemptions: 100, expiresAt: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 16), quantity: 100, occurredAt: new Date().toISOString().slice(0, 16), invoiceId: row?.id, amount: row ? Math.max(0, row.amountPaid - row.amountRefunded) : 0, reason: 'requested_by_customer', planCode: plans.find(p => p.publication === 'PUBLISHED')?.code ?? '', interval: 'monthly' });
     setModal(kind);
   }
@@ -70,6 +72,11 @@ export default function BillingPage() {
     else if (modal === 'usage') void action('usage', { key: draft.key, quantity: Number(draft.quantity), occurredAt: new Date(draft.occurredAt + 'Z').toISOString() });
     else if (modal === 'refund') void action('refunds', { key: draft.key, invoiceId: draft.invoiceId, amount: Number(draft.amount), reason: draft.reason });
     else if (modal === 'checkout') void action('checkout', { planCode: draft.planCode, interval: draft.interval });
+  }
+  function copyPlan(row: Row) {
+    open('plan', row);
+    setEditId(null);
+    setPlan(previous => ({ ...previous, code: '', name: row.name + '（副本）', stripeMonthlyPriceId: '', stripeYearlyPriceId: '', stripeMeteredPriceId: '', meterEventName: '', usageUnitAmount: 0 }));
   }
   if (!user?.isPlatformAdmin) return <div className="p-8"><Card className="p-8"><h1 className="text-xl font-semibold">仅限平台计费管理员</h1><p className="mt-3 text-sm text-slate-500">此处管理套餐目录、客户计费和退款。组织 Owner 身份不授予平台运营权限。</p></Card></div>;
   const orgName = organizations.find(o => o.id === orgId)?.name ?? '当前组织';
@@ -90,14 +97,16 @@ export default function BillingPage() {
     {error && <div role="alert" className="p-4 rounded-lg bg-red-50 text-sm text-red-700">{error}</div>}
     {notice && <div role="status" className="p-4 rounded-lg bg-emerald-50 text-sm text-emerald-800">{notice}</div>}
     {loading ? <Empty text="正在加载计费数据…" /> : <Card className="overflow-hidden">
-      <div className="p-5 flex flex-wrap justify-between items-center border-b border-slate-100 gap-3"><div><h2 className="font-semibold text-slate-900">{tab}</h2><p className="text-xs text-slate-500 mt-1">{tab === '套餐配置' ? '草稿 → Stripe 价格校验 → 发布 → 归档；历史订阅保留原配置' : `${orgName} · 金额以货币最小单位存储，状态以渠道确认结果为准`}</p></div>
+      <div className="p-5 flex flex-wrap justify-between items-center border-b border-slate-100 gap-3"><div><h2 className="font-semibold text-slate-900">{tab}</h2><p className="text-xs text-slate-500 mt-1">{tab === '套餐配置' ? '草稿 → Stripe 价格校验 → 发布 → 归档；历史订阅保留原配置' : tab === '权益目录' ? '建立可跨套餐复用的服务权益；定义保存后语义固定' : tab === '权益矩阵' ? '选择版本比较价格与服务范围；草稿不会授予客户权益' : `${orgName} · 金额以货币最小单位存储，状态以渠道确认结果为准`}</p></div>
         {tab === '套餐配置' && <Button onClick={() => open('plan')}><Plus size={14} />新建套餐版本</Button>}
         {tab === '客户订阅' && <div className="flex gap-2"><Button variant="secondary" disabled={busy || !config?.enabled} onClick={() => action('portal')}>管理现有订阅</Button><Button disabled={busy || !config?.enabled} onClick={() => open('checkout')}>为客户创建订阅链接<ArrowUpRight size={14} /></Button></div>}
         {tab === '优惠券' && <Button disabled={busy || !config?.enabled} onClick={() => open('coupon')}><TicketPercent size={14} />创建优惠券</Button>}
         {tab === '用量计费' && <Button disabled={busy || !config?.enabled} onClick={() => open('usage')}>登记用量</Button>}
         {tab === '事件与对账' && <Button disabled={busy || !config?.enabled} onClick={() => action('reconcile')}>{busy ? '正在对账…' : '同步 Stripe 当前状态'}</Button>}
       </div>
-      {tab === '套餐配置' && <Table headings={['套餐 / 版本编码', '固定价格', '权益配额', '按量价格', '状态', '操作']} rows={plans.map(p => [<div key={p.id}><b>{p.name}</b><p className="text-xs text-slate-400 mt-1">{p.code}</p></div>, `${money(Number(p.priceMonthly) * 100, p.currency)} / 月 · ${money(Number(p.priceYearly) * 100, p.currency)} / 年`, `${p.seatsIncluded} 席位 · ${p.aiCredits.toLocaleString()} tokens · ${p.maxProjects} 项目 · ${p.storageGb} GB`, p.meterEventName ? `${money(p.usageUnitAmount, p.currency)} / 单位 · ${p.meterEventName}` : '未启用', <Status key="status" value={p.publication} />, <div key="actions" className="flex gap-2">{p.publication === 'DRAFT' && <Button size="sm" variant="secondary" disabled={busy} onClick={() => open('plan', p)}>编辑草稿</Button>}{p.publication === 'DRAFT' && <Button size="sm" disabled={busy} onClick={() => action(`plans/${p.id}/publish`)}>校验并发布</Button>}{p.publication !== 'ARCHIVED' && p.code !== 'FREE' && <Button size="sm" variant="secondary" disabled={busy} onClick={() => action(`plans/${p.id}/archive`)}>归档</Button>}<Button size="sm" variant="ghost" onClick={() => setDetail(p)}>详情</Button></div>])} />}
+      {tab === '套餐配置' && <Table headings={['套餐 / 版本编码', '固定价格', '权益配额', '按量价格', '状态', '操作']} rows={plans.map(p => [<div key={p.id}><b>{p.name}</b><p className="text-xs text-slate-400 mt-1">{p.code}</p></div>, `${money(Number(p.priceMonthly) * 100, p.currency)} / 月 · ${money(Number(p.priceYearly) * 100, p.currency)} / 年`, `${p.seatsIncluded} 席位 · ${p.aiCredits.toLocaleString()} tokens · ${p.maxProjects} 项目 · ${p.storageGb} GB`, p.meterEventName ? `${money(p.usageUnitAmount, p.currency)} / 单位 · ${p.meterEventName}` : '未启用', <Status key="status" value={p.publication} />, <div key="actions" className="flex gap-2"><Button size="sm" variant="secondary" disabled={busy} onClick={() => copyPlan(p)}>复制为新档位</Button>{p.publication === 'DRAFT' && <Button size="sm" variant="secondary" disabled={busy} onClick={() => open('plan', p)}>编辑草稿</Button>}{p.publication === 'DRAFT' && <Button size="sm" disabled={busy} onClick={() => action(`plans/${p.id}/publish`)}>校验并发布</Button>}{p.publication !== 'ARCHIVED' && p.code !== 'FREE' && <Button size="sm" variant="secondary" disabled={busy} onClick={() => action(`plans/${p.id}/archive`)}>归档</Button>}<Button size="sm" variant="ghost" onClick={() => setDetail(p)}>详情</Button></div>])} />}
+      {tab === '权益目录' && <BenefitDefinitions definitions={definitions} refresh={refresh} />}
+      {tab === '权益矩阵' && <BenefitMatrix definitions={definitions} plans={plans} />}
       {tab === '客户订阅' && <Table headings={['订阅编号', '套餐版本', '渠道', '状态', '账期结束', '到期取消']} rows={data.subscriptions.map((s: Row) => [s.externalId ?? s.id, s.plan?.code, s.provider, <Status key="status" value={s.status} />, new Date(s.currentPeriodEnd).toLocaleString(), s.cancelAtPeriodEnd ? '是' : '否'])} />}
       {tab === '用量计费' && <><p className="p-5 text-xs text-slate-500">用量提交不代表已出账或已收款。仅接收有效按量订阅账期内的用量；重试沿用同一操作及幂等键。</p><Operations rows={data.operations.filter((o: Row) => o.kind === 'USAGE')} busy={busy} retry={id => action(`operations/${id}/retry`)} detail={setDetail} /></>}
       {tab === '优惠券' && <Table headings={['优惠码', '折扣', '兑换上限', '到期时间', '状态']} rows={data.coupons.map((c: Row) => [c.code, `${c.percentOff}% off · 首次账单`, String(c.timesRedeemed ?? 0) + ' / ' + c.maxRedemptions, new Date(c.expiresAt).toLocaleString(), <Status key="status" value={c.status} />])} />}
@@ -106,7 +115,7 @@ export default function BillingPage() {
     </Card>}
     <Modal open={modal !== null} onClose={() => !busy && setModal(null)} title={modal === 'plan' ? (editId ? '编辑套餐草稿' : '新建套餐版本') : modal === 'coupon' ? '创建优惠券' : modal === 'usage' ? '登记客户用量' : modal === 'checkout' ? '创建客户订阅链接' : '发起账单退款'} wide={modal === 'plan'}>
       <form onSubmit={submit} className="space-y-4">
-        {modal === 'plan' ? <><p className="text-xs text-slate-500">金额输入单位为分。先保存草稿，再使用独立 Stripe 测试价格校验发布。</p><div className="grid grid-cols-2 gap-4">{(['code', 'name', 'monthlyMinor', 'yearlyMinor', 'seatsIncluded', 'aiCredits', 'maxProjects', 'storageGb', 'stripeMonthlyPriceId', 'stripeYearlyPriceId', 'stripeMeteredPriceId', 'meterEventName', 'usageUnitAmount'] as const).map(key => <Field key={key} label={({ code: '版本编码（如 PRO_V2）', name: '套餐名称', monthlyMinor: '月付金额（分）', yearlyMinor: '年付金额（分）', seatsIncluded: '包含席位', aiCredits: 'AI tokens 配额', maxProjects: '项目上限', storageGb: '存储 GB', stripeMonthlyPriceId: 'Stripe 月付 Price ID', stripeYearlyPriceId: 'Stripe 年付 Price ID', stripeMeteredPriceId: 'Stripe 按量 Price ID', meterEventName: 'Meter 事件名称', usageUnitAmount: '每单位单价（分）' })[key]}><Input disabled={key === 'code' && !!editId} required={['code', 'name'].includes(key)} type={typeof plan[key] === 'number' ? 'number' : 'text'} min={0} value={plan[key]} onChange={e => setPlan({ ...plan, [key]: typeof plan[key] === 'number' ? Number(e.target.value) : e.target.value })} /></Field>)}<Field label="币种"><Select value={plan.currency} onChange={e => setPlan({ ...plan, currency: e.target.value })}><option value="usd">USD</option><option value="cny">CNY</option><option value="eur">EUR</option></Select></Field><Field label="审计权益"><Select value={String(plan.features.audit)} onChange={e => setPlan({ ...plan, features: { audit: e.target.value === 'true' } })}><option value="true">开启</option><option value="false">关闭</option></Select></Field></div></> : <>
+        {modal === 'plan' ? <><p className="text-xs text-slate-500">金额输入单位为分。先保存草稿，再使用独立 Stripe 测试价格校验发布。</p><div className="grid grid-cols-2 gap-4">{(['code', 'name', 'monthlyMinor', 'yearlyMinor', 'seatsIncluded', 'aiCredits', 'maxProjects', 'storageGb', 'stripeMonthlyPriceId', 'stripeYearlyPriceId', 'stripeMeteredPriceId', 'meterEventName', 'usageUnitAmount'] as const).map(key => <Field key={key} label={({ code: '版本编码（如 PRO_V2）', name: '套餐名称', monthlyMinor: '月付金额（分）', yearlyMinor: '年付金额（分）', seatsIncluded: '包含席位', aiCredits: 'AI tokens 配额', maxProjects: '项目上限', storageGb: '存储 GB', stripeMonthlyPriceId: 'Stripe 月付 Price ID', stripeYearlyPriceId: 'Stripe 年付 Price ID', stripeMeteredPriceId: 'Stripe 按量 Price ID', meterEventName: 'Meter 事件名称', usageUnitAmount: '每单位单价（分）' })[key]}><Input disabled={key === 'code' && !!editId} required={['code', 'name'].includes(key)} type={typeof plan[key] === 'number' ? 'number' : 'text'} min={0} value={plan[key]} onChange={e => setPlan({ ...plan, [key]: typeof plan[key] === 'number' ? Number(e.target.value) : e.target.value })} /></Field>)}<Field label="币种"><Select value={plan.currency} onChange={e => setPlan({ ...plan, currency: e.target.value })}><option value="usd">USD</option><option value="cny">CNY</option><option value="eur">EUR</option></Select></Field><Field label="审计权益"><Select value={String(plan.features.audit)} onChange={e => setPlan({ ...plan, features: { ...plan.features, audit: e.target.value === 'true' } })}><option value="true">开启</option><option value="false">关闭</option></Select></Field></div><BenefitEditor definitions={definitions} value={plan.benefits} onChange={benefits => setPlan({ ...plan, benefits })} /></> : <>
           <p className="text-sm text-slate-600">客户：{orgName}{modal === 'refund' ? ' · 退款不会自动取消订阅。' : ''}</p>
           {modal === 'coupon' && <><DraftField label="优惠码" name="code" draft={draft} setDraft={setDraft} /><DraftField label="折扣百分比（1–100）" name="percentOff" type="number" draft={draft} setDraft={setDraft} /><DraftField label="最大兑换次数" name="maxRedemptions" type="number" draft={draft} setDraft={setDraft} /><DraftField label="过期时间（UTC）" name="expiresAt" type="datetime-local" draft={draft} setDraft={setDraft} /></>}
           {modal === 'usage' && <><DraftField label="用量（正整数）" name="quantity" type="number" draft={draft} setDraft={setDraft} /><DraftField label="发生时间（UTC）" name="occurredAt" type="datetime-local" draft={draft} setDraft={setDraft} /></>}

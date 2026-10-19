@@ -101,6 +101,8 @@ export class ProjectsController {
         throw new BadRequestException({ code: 'WORKSPACE_INVALID', message: '工作区不存在' });
       }
 
+      // Serialize quota check and creation so concurrent requests cannot oversubscribe.
+      await tx.$executeRaw`SELECT id FROM org_organization WHERE id = ${org.organizationId} FOR UPDATE`;
       // 项目数配额（排除 ARCHIVED）
       const entitlement = await tx.entitlement.findUnique({
         where: { organizationId: org.organizationId },
