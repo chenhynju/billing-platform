@@ -62,3 +62,5 @@ pnpm --filter @teamspace/web exec next dev -p 3013
 
 
 Windows local build: set `NEXT_LOCAL_BUILD=true`, then run the Web `build` script for standard Next.js output. Docker/Linux default remains standalone. Current billing and preserved multi-tenant evidence: [delivery report](evidence/billing-platform/DELIVERY.md).
+
+本次扩展自测与修复见 [套餐权益自测记录](evidence/billing-platform/SELFTEST-20261019.md)。

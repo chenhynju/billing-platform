@@ -42,7 +42,8 @@ export class BenefitsService {
   }
   /** Trusted business code only: call AFTER RBAC/resource checks, in the same transaction as the business action. */
   async assertInTransaction(tx: TxClient, orgId: string, key: string, required: number | string = 1) {
-    const benefit = (await this.effective(tx, orgId, new Date()))[key];
+    const benefits = await this.effective(tx, orgId, new Date());
+    const benefit = Object.prototype.hasOwnProperty.call(benefits, key) ? benefits[key] : undefined;
     if (!benefit || benefit.definition.kind === 'QUOTA' || (benefit.definition.kind === 'BOOLEAN' && benefit.value !== true) || (benefit.definition.kind === 'LEVEL' && benefit.value !== required) || (benefit.definition.kind === 'LIMIT' && (typeof required !== 'number' || !Number.isSafeInteger(required) || required < 0 || (benefit.value !== null && required > Number(benefit.value))))) throw new ForbiddenException('套餐未包含所需权益或已达上限');
     return benefit;
   }
@@ -54,7 +55,8 @@ export class BenefitsService {
       if (before.key !== key || before.quantity !== quantity) throw new ConflictException('业务请求键绑定了其他消费');
       return before;
     }
-    const benefit = (await this.effective(tx, orgId, now))[key];
+    const benefits = await this.effective(tx, orgId, now);
+    const benefit = Object.prototype.hasOwnProperty.call(benefits, key) ? benefits[key] : undefined;
     if (!benefit || benefit.definition.kind !== 'QUOTA') throw new ForbiddenException('当前订阅未授权此周期配额');
     const periodStart = monthStart(now);
     const aggregate = await tx.benefitUsage.aggregate({ where: { organizationId: orgId, key, periodStart }, _sum: { quantity: true } });

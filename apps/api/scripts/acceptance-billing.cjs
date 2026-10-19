@@ -69,8 +69,8 @@ async function main() {
     await admin.file.upsert({where:{id:'file_restricted'},create:{id:'file_restricted',organizationId:'org1',projectId:'project_restricted',name:'restricted.txt',objectKey:'fixture-restricted.txt',size:1,mimeType:'text/plain',uploadedById:'operator'},update:{}});
     const free=await admin.plan.upsert({where:{code:'FREE'},create:{code:'FREE',name:'Free',priceMonthly:0,priceYearly:0,seatsIncluded:5,aiCredits:100,maxProjects:3,storageGb:1,features:{}},update:{}});
     const metered=await admin.plan.upsert({where:{code:'METERED_FIXTURE'},create:{code:'METERED_FIXTURE',name:'合成按量套餐（仅验收）',priceMonthly:29,priceYearly:0,seatsIncluded:5,aiCredits:100,maxProjects:20,storageGb:10,features:{audit:true},publication:'DRAFT',currency:'usd',stripeMonthlyPriceId:'price_fixture_month',stripeMeteredPriceId:'price_fixture_meter',meterEventName:'api_calls',usageUnitAmount:2},update:{}});
-    await admin.subscription.upsert({where:{externalId:'sub_fixture'},create:{organizationId:'org1',planId:metered.id,externalId:'sub_fixture',provider:'stripe',currentPeriodStart:new Date(Date.now()-86400000),currentPeriodEnd:new Date(Date.now()+29*86400000)},update:{status:'ACTIVE'}});
-    await admin.entitlement.upsert({where:{organizationId:'org1'},create:{organizationId:'org1',planId:metered.id,seatsIncluded:5,aiCreditsTotal:100,maxProjects:20,storageGb:10,features:{audit:true}},update:{}});
+    await admin.subscription.upsert({where:{externalId:'sub_fixture'},create:{organizationId:'org1',planId:metered.id,externalId:'sub_fixture',provider:'stripe',currentPeriodStart:new Date(Date.now()-86400000),currentPeriodEnd:new Date(Date.now()+29*86400000)},update:{planId:metered.id,provider:'stripe',status:'ACTIVE',currentPeriodStart:new Date(Date.now()-86400000),currentPeriodEnd:new Date(Date.now()+29*86400000)}});
+    await admin.entitlement.upsert({where:{organizationId:'org1'},create:{organizationId:'org1',planId:metered.id,seatsIncluded:5,aiCreditsTotal:100,maxProjects:20,storageGb:10,features:{audit:true}},update:{planId:metered.id,seatsIncluded:5,aiCreditsTotal:100,aiCreditsUsed:0,maxProjects:20,storageGb:10,features:{audit:true}}});
     await admin.billingInvoice.upsert({where:{externalId:'in_fixture'},create:{id:'invoice_fixture',externalId:'in_fixture',organizationId:'org1',currency:'usd',subtotal:10000,total:10000,amountPaid:10000,amountDue:0,status:'paid',paymentStatus:'paid',createdAt:new Date()},update:{amountRefunded:0}});
     // Only delete previous acceptance operations in the isolated synthetic organization.
     await admin.billingOperation.deleteMany({where:{organizationId:'org1'}});
@@ -280,12 +280,44 @@ async function main() {
     await admin.entitlement.update({where:{organizationId:'org1'},data:{planId:benefitPlan.id}});
     await admin.subscription.update({where:{externalId:'sub_fixture'},data:{planId:benefitPlan.id}});
 
+
+    check('reserved built-in benefit key is rejected',(await call('operator','org1','benefit-definitions','POST',{key:'max_projects',name:'Reserved',kind:'LIMIT'})).status===400);
+    check('duplicate service level options are rejected',(await call('operator','org1','benefit-definitions','POST',{key:'invalid_levels_'+suffix,name:'Invalid',kind:'LEVEL',options:['same','same']})).status===400);
+    const auditKey='audit_'+suffix;
+    await assert.rejects(benefitsService.create('org1',{key:auditKey,name:'Audit rollback',kind:'BOOLEAN'},{id:'missing-actor',traceId:'audit-rollback'}));
+    check('benefit definition audit failure rolls back catalog write',await admin.benefitDefinition.count({where:{key:auditKey}})===0);
+    const zeroPlan=await service.createPlan('org1',{...config,code:'ZERO_'+suffix,stripeMonthlyPriceId:'price_zero_'+suffix,benefits:{[quotaKey]:{value:0,period:'MONTH'},[limitKey]:{value:0}}},actor);
+    await service.publish('org1',zeroPlan.id,actor);
+    await admin.entitlement.update({where:{organizationId:'org1'},data:{planId:zeroPlan.id}});
+    await admin.subscription.update({where:{externalId:'sub_fixture'},data:{planId:zeroPlan.id}});
+    await assert.rejects(db.withOrg('org1',tx=>benefitsService.consumeInTransaction(tx,'org1',quotaKey,1,'zero-'+suffix)),e=>e.getStatus()===409);
+    check('zero monthly quota denies consumption',true);
+    await assert.rejects(db.withOrg('org1',tx=>benefitsService.assertInTransaction(tx,'org1',limitKey,1)),e=>e.getStatus()===403);
+    check('zero resource limit denies a positive resource total',true);
+    await assert.rejects(service.createPlan('org1',{...config,code:'UNKNOWN_PROTO_'+suffix,stripeMonthlyPriceId:'price_unknown_'+suffix,benefits:{constructor:{value:true}}},actor),e=>e.getStatus()===400);
+    check('prototype-name undefined definition is rejected',true);
+    const unlimitedPlan=await service.createPlan('org1',{...config,code:'UNLIMITED_'+suffix,stripeMonthlyPriceId:'price_unlimited_'+suffix,benefits:{[quotaKey]:{value:null,period:'MONTH'},[limitKey]:{value:null}}},actor);
+    await service.publish('org1',unlimitedPlan.id,actor);
+    await admin.entitlement.update({where:{organizationId:'org1'},data:{planId:unlimitedPlan.id}});
+    await admin.subscription.update({where:{externalId:'sub_fixture'},data:{planId:unlimitedPlan.id}});
+    await db.withOrg('org1',tx=>benefitsService.consumeInTransaction(tx,'org1',quotaKey,2000000000,'unlimited-'+suffix));
+    await db.withOrg('org1',tx=>benefitsService.assertInTransaction(tx,'org1',limitKey,2000000000));
+    check('unlimited quota and resource limit allow valid large quantities',true);
+    for(const missingKey of ['constructor','toString']) await assert.rejects(db.withOrg('org1',tx=>benefitsService.assertInTransaction(tx,'org1',missingKey)),e=>e.getStatus()===403);
+    check('inherited object keys fail closed in actual DB entitlement checks',true);
+    await assert.rejects(db.withOrg('org1',tx=>benefitsService.consumeInTransaction(tx,'org1',quotaKey,1.5,'fraction-'+suffix)),e=>e.getStatus()===400);
+    check('fractional quota usage is rejected',true);
+    await admin.entitlement.update({where:{organizationId:'org1'},data:{planId:zeroPlan.id}});
+    check('mismatched subscription version grants no benefits',Object.keys((await benefitsService.overview('org1')).benefits).length===0);
+    await admin.entitlement.update({where:{organizationId:'org1'},data:{planId:benefitPlan.id}});
+    await admin.subscription.update({where:{externalId:'sub_fixture'},data:{planId:benefitPlan.id}});
+
     const publicPlans=await fetch('http://127.0.0.1:3012/api/v1/billing/plans');const publicRows=await publicPlans.json();
     check('customer catalog does not leak provider mappings',publicRows.every(p=>!Object.hasOwn(p,'stripeMonthlyPriceId')));
 
-    mkdirSync(evidenceDir,{recursive:true});writeFileSync(path.join(evidenceDir,'postgres-http-acceptance.json'),JSON.stringify({environment:'isolated Postgres 5548 + non-bypass RLS role + Stripe fixture (no external payment)',checks},null,2));
+    mkdirSync(evidenceDir,{recursive:true});writeFileSync(path.join(evidenceDir,'postgres-http-acceptance.json'),JSON.stringify({status:'passed',environment:'isolated Postgres 5548 + non-bypass RLS role + Stripe fixture (no external payment)',checks},null,2));
     console.log(`${checks.length}/${checks.length} isolated acceptance checks passed`);
     if(process.argv.includes('--serve')){console.log('Synthetic fixture API remains available at http://localhost:3012; Ctrl+C to stop.');await new Promise(resolve=>process.once('SIGINT',resolve));}
   }finally{if(app)await app.close();if(db)await db.$disconnect();if(admin)await admin.$disconnect();await pg.stop();}
 }
-main().catch(e=>{console.error(e);process.exitCode=1;});
+main().catch(e=>{console.error(e);mkdirSync(evidenceDir,{recursive:true});writeFileSync(path.join(evidenceDir,'postgres-http-acceptance.json'),JSON.stringify({status:'failed',error:e.message,checks},null,2));process.exitCode=1;});

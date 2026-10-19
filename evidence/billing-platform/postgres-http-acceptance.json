@@ -1,4 +1,5 @@
 {
+  "status": "passed",
   "environment": "isolated Postgres 5548 + non-bypass RLS role + Stripe fixture (no external payment)",
   "checks": [
     {
@@ -311,6 +312,46 @@
     },
     {
       "name": "new UTC month starts a fresh quota bucket",
+      "pass": true
+    },
+    {
+      "name": "reserved built-in benefit key is rejected",
+      "pass": true
+    },
+    {
+      "name": "duplicate service level options are rejected",
+      "pass": true
+    },
+    {
+      "name": "benefit definition audit failure rolls back catalog write",
+      "pass": true
+    },
+    {
+      "name": "zero monthly quota denies consumption",
+      "pass": true
+    },
+    {
+      "name": "zero resource limit denies a positive resource total",
+      "pass": true
+    },
+    {
+      "name": "prototype-name undefined definition is rejected",
+      "pass": true
+    },
+    {
+      "name": "unlimited quota and resource limit allow valid large quantities",
+      "pass": true
+    },
+    {
+      "name": "inherited object keys fail closed in actual DB entitlement checks",
+      "pass": true
+    },
+    {
+      "name": "fractional quota usage is rejected",
+      "pass": true
+    },
+    {
+      "name": "mismatched subscription version grants no benefits",
       "pass": true
     },
     {
