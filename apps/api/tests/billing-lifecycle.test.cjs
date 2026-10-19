@@ -1,0 +1,9 @@
+const {test}=require('node:test');const assert=require('node:assert/strict');
+const {validatePricing,metersOf}=require('../dist/modules/billing/pricing');
+const {csvCell,reportWindow}=require('../dist/modules/billing/revenue.service');
+const meter={key:'messages',source:'message',priceId:'price_messages',eventName:'messages',unitAmount:2};
+test('multiple metering dimensions and pure usage validate without a fixed price',()=>{validatePricing({pricingMode:'METERED',meters:[meter,{...meter,key:'api_calls',source:'server',priceId:'price_api',eventName:'api_calls'}]});assert.equal(metersOf({meters:[meter]}).length,1);});
+test('pricing rejects conflicting sources, duplicate prices and yearly metering',()=>{for(const dto of [{pricingMode:'MIXED',meters:[meter,{...meter,key:'other',priceId:'price_other',eventName:'other'}]},{pricingMode:'MIXED',meters:[meter],stripeYearlyPriceId:'price_year'},{pricingMode:'METERED',meters:[meter],seatBased:true},{pricingMode:'FIXED',meters:[meter]}])assert.throws(()=>validatePricing(dto),e=>e.getStatus()===400);});
+test('unmapped draft meter saves, but publication requires provider price',()=>{const draft={pricingMode:'METERED',meters:[{...meter,priceId:''}]};validatePricing(draft);assert.throws(()=>validatePricing(draft,true));});
+test('CSV escapes spreadsheet formulas and quotes without turning trusted negative amounts into formulas',()=>{assert.equal(csvCell('=SUM(1,2)'),`"'=SUM(1,2)"`);assert.equal(csvCell('\t@evil'),`"'\t@evil"`);assert.equal(csvCell('a"b'),`"a""b"`);assert.equal(csvCell(-100),`"-100"`);});
+test('financial export refuses invalid, reversed and unbounded date ranges',()=>{for(const [a,b]of [['bad','2026-10-01'],['2026-02-30','2026-03-03'],['2026-10-02','2026-10-01'],['2026-01-01','2026-10-01']])assert.throws(()=>reportWindow(a,b));assert.equal(reportWindow('2026-10-01','2026-10-02').from.toISOString(),'2026-10-01T00:00:00.000Z');});

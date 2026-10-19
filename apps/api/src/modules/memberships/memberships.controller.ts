@@ -1,3 +1,4 @@
+import { assertSeatAddition } from '../billing/capacity';
 import {
   Controller,
   Get,
@@ -272,6 +273,10 @@ export class MembershipsController {
     @Req() req: Request,
   ) {
     return this.prisma.withOrg(org.organizationId, async (tx) => {
+      await tx.$executeRaw`SELECT id FROM org_organization WHERE id = ${org.organizationId} FOR UPDATE`;
+      const before = await tx.membership.findFirst({where:{id,organizationId:org.organizationId}});
+      if(!before)throw new NotFoundException('成员不存在');
+      await assertSeatAddition(tx, org.organizationId, before.status==='ACTIVE'?0:1);
       const updated = await tx.membership.update({
         where: { id },
         data: { status: 'ACTIVE' },

@@ -1,3 +1,6 @@
+import { billingCapacity } from '../billing/capacity';
+import { randomUUID } from 'node:crypto';
+import { MeteringService } from '../billing/metering.service';
 import { ResourceAccessGuard } from '../groups/resource-access.guard';
 import {
   Controller,
@@ -32,6 +35,7 @@ export class ProjectsController {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly realtime: RealtimeEventsService,
+    private readonly metering: MeteringService,
   ) {}
 
   @Get()
@@ -42,8 +46,8 @@ export class ProjectsController {
     @Query('workspaceId') workspaceId?: string,
     @Query('status') status?: string,
   ) {
-    return this.prisma.withOrg(org.organizationId, (tx) =>
-      tx.project.findMany({
+    return this.prisma.withOrg(org.organizationId, async (tx) => {
+      const projects = await tx.project.findMany({
         where: {
           organizationId: org.organizationId,
           id: { in: req.accessibleProjectIds ?? [] },
@@ -56,8 +60,10 @@ export class ProjectsController {
           _count: { select: { tasks: true, files: true } },
         },
         orderBy: { updatedAt: 'desc' },
-      }),
-    );
+      });
+      await this.metering.recordInTransaction(tx, org.organizationId, {businessId: randomUUID(), source:'server',dimension:'api_calls',quantity:1,occurredAt:new Date()});
+      return projects;
+    });
   }
 
   @Get(':id')
@@ -107,17 +113,18 @@ export class ProjectsController {
       const entitlement = await tx.entitlement.findUnique({
         where: { organizationId: org.organizationId },
       });
-      if (entitlement && entitlement.maxProjects >= 0) {
+      const capacity = await billingCapacity(tx, org.organizationId);
+      if (capacity.projects >= 0) {
         const activeCount = await tx.project.count({
           where: {
             organizationId: org.organizationId,
             status: { not: 'ARCHIVED' },
           },
         });
-        if (activeCount >= entitlement.maxProjects) {
+        if (activeCount >= capacity.projects) {
           throw new ConflictException({
             code: 'PROJECT_LIMIT',
-            message: `已达套餐项目数上限（${entitlement.maxProjects}），请升级套餐`,
+            message: `已达套餐项目数上限（${capacity.projects}），请升级套餐`,
           });
         }
       }

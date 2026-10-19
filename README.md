@@ -21,6 +21,10 @@
 
 自定义权益需要业务端接入 `BenefitsService`；它不会自动生成导出、客服等业务功能。先校验 RBAC/资源权限，再在业务事务内调用 `assertInTransaction` 或 `consumeInTransaction`。配额按 UTC 自然月计数，不等同于 Stripe 收费。
 
+## 订阅生命周期扩展
+
+本轮状态盘点与缺口见 [当前状况](docs/BILLING-CURRENT-STATE.md)，实施规则见 [详细设计](docs/BILLING-LIFECYCLE-DESIGN.md)，最终验收与外部验证边界见 [交付记录](evidence/billing-platform/LIFECYCLE-DELIVERY.md)。新增多维计量投递、席位/试用、升降级费用预览及预约、催收状态和财务 CSV；保留原多租户及资源权限。
+
 ## 本地开发
 
 Node.js 22；依赖由 `pnpm-lock.yaml` 固定。内部工作区包名暂沿用 `@teamspace/*`。
@@ -33,7 +37,7 @@ pnpm --filter @teamspace/api run test
 pnpm --filter @teamspace/api run test:billing
 ```
 
-`test:billing` 启动独立 PostgreSQL（127.0.0.1:5548，`.billing-test/`）、非 BYPASSRLS 应用角色及 Nest HTTP 验收。Stripe 使用明确标记的合成替身，不产生外部付款。数据库、HTTP、供应商及生产验证结果分别记录于 `evidence/billing-platform/`。
+`test:billing` 启动独立 PostgreSQL（127.0.0.1:5559，`.billing-test/`）、非 BYPASSRLS 应用角色及 Nest HTTP 验收。Stripe 使用明确标记的合成替身，不产生外部付款。数据库、HTTP、供应商及生产验证结果分别记录于 `evidence/billing-platform/`。
 
 需要保持合成验收环境供浏览器查看时：
 
@@ -41,10 +45,10 @@ pnpm --filter @teamspace/api run test:billing
 cd apps/api
 node scripts/acceptance-billing.cjs --serve
 # 另一个终端，在工程根目录
-pnpm --filter @teamspace/web exec next dev -p 3013
+pnpm --filter @teamspace/web exec next dev -p 3025
 ```
 
-复制 `apps/web/.env.example` 到 `.env.local`，配置 API 为 `http://localhost:3012/api/v1`。合成管理员 `operator@billing.test` / `BillingDemo2026!`，组织 Owner 拒绝用例 `owner@billing.test` / 同密码。仅用于隔离验收；不要在其他环境创建这些凭据。
+复制 `apps/web/.env.example` 到 `.env.local`，配置 API 为 `http://localhost:3024/api/v1`。合成管理员 `operator@billing.test` / `BillingDemo2026!`，组织 Owner 拒绝用例 `owner@billing.test` / 同密码。仅用于隔离验收；不要在其他环境创建这些凭据。
 
 实际应用使用独立 PostgreSQL/Redis 和 `apps/api/.env.example` 配置，先应用 schema/migrations，再启用 `scripts/enable-rls.ts`，应用连接必须是非 superuser / 非 BYPASSRLS 角色。不要运行源项目的生产部署脚本或复用源工程配置。
 

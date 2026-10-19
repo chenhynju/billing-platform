@@ -1,0 +1,45 @@
+name: billing-platform
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: billing
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set independent database password}
+    volumes: [billing_postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres -d billing]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    mem_limit: 512m
+  redis:
+    image: redis:7-alpine
+    command: [redis-server, --maxmemory, 96mb, --maxmemory-policy, allkeys-lru]
+    restart: unless-stopped
+    mem_limit: 128m
+  api:
+    image: billing-platform-api:${RELEASE_TAG:?set reviewed commit tag}
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    env_file: ${BILLING_ENV_FILE:-./billing.env}
+    environment:
+      APP_PORT: 3001
+      NODE_ENV: production
+      BILLING_MODE: stripe
+      ALLOW_LIVE_BILLING: 'false'
+      BILLING_WORKER_ENABLED: 'false'
+      UPLOAD_ROOT: /data/uploads
+      REDIS_URL: redis://redis:6379
+    ports: ['127.0.0.1:3111:3001']
+    volumes: [billing_uploads:/data/uploads]
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_started}
+    restart: unless-stopped
+    mem_limit: 768m
+volumes:
+  billing_postgres:
+  billing_uploads:

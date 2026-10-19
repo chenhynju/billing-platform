@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, Post, Req, ServiceUnavailab
 import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
 import Stripe from 'stripe';
-import { IsIn, IsString } from 'class-validator';
+import { IsIn, IsString, IsOptional, IsInt, Min, Max } from 'class-validator';
 import { PrismaService } from '../../prisma/prisma.service';
 import { OrgContextGuard } from '../../common/guards/org-context.guard';
 import { PermissionsGuard } from '../../common/guards/permissions.guard';
@@ -12,6 +12,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { StripeBillingService } from './stripe.service';
 
 class CheckoutDto {
+  @IsOptional() @IsInt() @Min(1) @Max(1000000) seats?: number;
   @IsString() planCode: string;
   @IsIn(['monthly', 'yearly']) interval: 'monthly' | 'yearly';
 }
@@ -29,7 +30,7 @@ export class StripeController {
   @UseGuards(OrgContextGuard, PermissionsGuard)
   @RequirePermissions('billing:change')
   checkout(@Body() dto: CheckoutDto, @CurrentOrg() org: OrgContext) {
-    return this.billing.checkout(org.organizationId, dto.planCode, dto.interval);
+    return this.billing.checkout(org.organizationId, dto.planCode, dto.interval, dto.seats ?? 1);
   }
 
   @Post('portal')

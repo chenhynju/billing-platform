@@ -1,3 +1,4 @@
+import { assertSeatAddition } from '../billing/capacity';
 import {
   Controller,
   Get,
@@ -249,19 +250,7 @@ export class InvitationsController {
           data: { emailVerifiedAt: new Date() },
         });
 
-        // 席位配额（仅计 ACTIVE）
-        const entitlement = await tx.entitlement.findUnique({
-          where: { organizationId: invitation.organizationId },
-        });
-        const activeSeats = await tx.membership.count({
-          where: { organizationId: invitation.organizationId, status: 'ACTIVE' },
-        });
-        if (entitlement && activeSeats >= entitlement.seatsIncluded) {
-          throw new ConflictException({
-            code: 'SEAT_LIMIT',
-            message: `已达套餐席位上限（${entitlement.seatsIncluded}），请升级或联系管理员`,
-          });
-        }
+        await assertSeatAddition(tx, invitation.organizationId);
 
         const existing = await tx.membership.findFirst({
           where: {

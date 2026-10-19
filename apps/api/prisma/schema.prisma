@@ -103,6 +103,8 @@ model PasswordResetToken {
 // ==================== 租户：组织 / 工作区 ====================
 
 model Organization {
+  trialClaimedAt DateTime? @map("trial_claimed_at")
+  trialCheckoutAttemptId String? @map("trial_checkout_attempt_id")
   id        String     @id @default(cuid())
   name      String
   slug      String     @unique
@@ -435,6 +437,10 @@ model FileShare {
 // ==================== 套餐 / 权益 / 计费 ====================
 
 model Plan {
+  trialDays Int @default(0) @map("trial_days")
+  seatBased Boolean @default(false) @map("seat_based")
+  pricingMode String @default("FIXED") @map("pricing_mode")
+  meters Json @default("[]")
   id            String   @id @default(cuid())
   code          String   @unique
   name          String
@@ -490,6 +496,8 @@ model BenefitUsage {
 }
 
 model Subscription {
+  providerStatus String? @map("provider_status")
+  trialEnd DateTime? @map("trial_end")
   id                 String    @id @default(cuid())
   organizationId     String    @map("organization_id")
   planId             String    @map("plan_id")
@@ -901,6 +909,10 @@ model ResourceGrant {
 
 // All amounts below are integer minor units. Operation intents survive network/DB uncertainty.
 model BillingOperation {
+  attempts Int @default(0)
+  nextAttemptAt DateTime? @map("next_attempt_at")
+  leaseToken String? @map("lease_token")
+  leaseUntil DateTime? @map("lease_until")
   id String @id @default(cuid())
   organizationId String @map("organization_id")
   key String
@@ -915,10 +927,16 @@ model BillingOperation {
   updatedAt DateTime @updatedAt @map("updated_at")
   @@unique([organizationId, key])
   @@index([organizationId, kind, status])
+  @@index([organizationId, kind, status, nextAttemptAt], map: "bill_operation_delivery")
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   @@map("bill_operation")
 }
 model BillingInvoice {
+  details Json @default("[]")
+  invoicePdf String? @map("invoice_pdf")
+  dueAt DateTime? @map("due_at")
+  attemptCount Int @default(0) @map("attempt_count")
+  nextPaymentAt DateTime? @map("next_payment_at")
   id String @id @default(cuid())
   organizationId String @map("organization_id")
   externalId String @unique @map("external_id")

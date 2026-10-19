@@ -4,6 +4,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService, TxClient } from '../../prisma/prisma.service';
 import { StripeBillingService } from './stripe.service';
 import { PlanConfigDto, UsageDto, RefundDto, CouponDto } from './dto/platform-billing.dto';
+import { validatePricing, metersOf } from './pricing';
 import { normalizeBenefits } from './benefits';
 
 export interface BillingActor { id: string; traceId: string; }
@@ -40,6 +41,7 @@ export class PlatformBillingService {
     }
   }
   async editPlan(orgId: string, id: string, dto: PlanConfigDto, actor: BillingActor) {
+    validatePricing(dto);
     const benefits = json(normalizeBenefits(dto.benefits ?? {}, (Object.keys(dto.benefits ?? {}).length ? await this.prisma.benefitDefinition.findMany() : [])));
     if (Object.values(dto.features).some(v => typeof v !== 'boolean')) throw new BadRequestException('权益开关必须为布尔值');
     if (!!dto.stripeMeteredPriceId !== !!dto.meterEventName || (!!dto.meterEventName !== (dto.usageUnitAmount > 0))) throw new BadRequestException('按量价格、计量事件名和正数单价必须同时配置');
@@ -49,18 +51,19 @@ export class PlatformBillingService {
       if (before.publication !== 'DRAFT') throw new ConflictException('只有未发布草稿可以编辑；调价请创建新版本');
       if (before.code !== dto.code) throw new ConflictException('版本编码创建后不能更改');
       const { monthlyMinor, yearlyMinor, benefits: _benefits, ...rest } = dto;
-      const updated = await tx.plan.update({ where: { id }, data: { ...rest, benefits, revision: { increment: 1 }, features: json(dto.features), priceMonthly: new Prisma.Decimal(monthlyMinor).div(100), priceYearly: new Prisma.Decimal(yearlyMinor).div(100), stripeMonthlyPriceId: dto.stripeMonthlyPriceId ?? null, stripeYearlyPriceId: dto.stripeYearlyPriceId ?? null, stripeMeteredPriceId: dto.stripeMeteredPriceId ?? null, meterEventName: dto.meterEventName ?? null } });
+      const updated = await tx.plan.update({ where: { id }, data: { ...rest, meters: json(dto.meters ?? []), benefits, revision: { increment: 1 }, features: json(dto.features), priceMonthly: new Prisma.Decimal(monthlyMinor).div(100), priceYearly: new Prisma.Decimal(yearlyMinor).div(100), stripeMonthlyPriceId: dto.stripeMonthlyPriceId ?? null, stripeYearlyPriceId: dto.stripeYearlyPriceId ?? null, stripeMeteredPriceId: dto.stripeMeteredPriceId ?? null, meterEventName: dto.meterEventName ?? null } });
       await this.audit(tx, orgId, actor, 'billing:plan_edit', id, before, updated);
       return updated;
     }));
   }
   async createPlan(orgId: string, dto: PlanConfigDto, actor: BillingActor) {
+    validatePricing(dto);
     const benefits = json(normalizeBenefits(dto.benefits ?? {}, (Object.keys(dto.benefits ?? {}).length ? await this.prisma.benefitDefinition.findMany() : [])));
     if (Object.values(dto.features).some(v => typeof v !== 'boolean')) throw new BadRequestException('权益开关必须为布尔值');
     if (!!dto.stripeMeteredPriceId !== !!dto.meterEventName || (!!dto.meterEventName !== (dto.usageUnitAmount > 0))) throw new BadRequestException('按量价格、计量事件名和正数单价必须同时配置');
     return this.catalogWrite(() => this.prisma.withOrg(orgId, async tx => {
       const { monthlyMinor, yearlyMinor, benefits: _benefits, ...rest } = dto;
-      const plan = await tx.plan.create({ data: { ...rest, benefits, features: json(dto.features), priceMonthly: new Prisma.Decimal(monthlyMinor).div(100), priceYearly: new Prisma.Decimal(yearlyMinor).div(100), publication: 'DRAFT' } });
+      const plan = await tx.plan.create({ data: { ...rest, meters: json(dto.meters ?? []), benefits, features: json(dto.features), priceMonthly: new Prisma.Decimal(monthlyMinor).div(100), priceYearly: new Prisma.Decimal(yearlyMinor).div(100), publication: 'DRAFT' } });
       await this.audit(tx, orgId, actor, 'billing:plan_create', plan.id, null, plan);
       return plan;
     }));
@@ -69,7 +72,7 @@ export class PlatformBillingService {
     const plan = await this.prisma.plan.findUniqueOrThrow({ where: { id } });
     if (plan.publication !== 'DRAFT') throw new ConflictException('只有草稿可以发布；调价请创建新版本');
     const stripe = this.stripe.client();
-    if (!plan.stripeMonthlyPriceId && !plan.stripeYearlyPriceId) throw new BadRequestException('至少配置一个订阅价格');
+    if (plan.pricingMode !== 'METERED' && !plan.stripeMonthlyPriceId && !plan.stripeYearlyPriceId) throw new BadRequestException('至少配置一个订阅价格');
     for (const [priceId, amount, interval] of [[plan.stripeMonthlyPriceId, plan.priceMonthly, 'month'], [plan.stripeYearlyPriceId, plan.priceYearly, 'year']] as const) {
       if (!priceId) continue;
       const price = await stripe.prices.retrieve(priceId);
@@ -81,7 +84,16 @@ export class PlatformBillingService {
       const meter = await stripe.billing.meters.retrieve(price.recurring.meter);
       if (meter.status !== 'active' || meter.event_name !== plan.meterEventName || meter.default_aggregation.formula !== 'sum' || meter.customer_mapping.event_payload_key !== 'stripe_customer_id' || meter.value_settings.event_payload_key !== 'value') throw new BadRequestException('Meter 事件名、sum 聚合或载荷映射不匹配');
     }
+    validatePricing(plan, true);
+    for (const meter of ((plan.meters ?? []) as unknown as import('./pricing').MeterConfig[])) {
+      const price = await stripe.prices.retrieve(meter.priceId);
+      if (!price.active || price.currency !== plan.currency || price.unit_amount !== meter.unitAmount || price.billing_scheme !== 'per_unit' || price.recurring?.usage_type !== 'metered' || price.recurring.interval !== 'month' || price.recurring.interval_count !== 1 || !price.recurring.meter) throw new BadRequestException('多维价格与套餐不一致');
+      const remote = await stripe.billing.meters.retrieve(price.recurring.meter);
+      if (remote.status !== 'active' || remote.event_name !== meter.eventName || remote.default_aggregation.formula !== 'sum' || remote.customer_mapping.event_payload_key !== 'stripe_customer_id' || remote.value_settings.event_payload_key !== 'value') throw new BadRequestException('多维Meter映射不一致');
+    }
     return this.prisma.withOrg(orgId, async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('billing_catalog'))`;
+      if(metersOf(plan).length){const others=await tx.plan.findMany({where:{id:{not:id},publication:{in:['PUBLISHED','ARCHIVED']}}});const ids=new Set(metersOf(plan).map(m=>m.priceId));if(others.some(other=>metersOf(other).some(m=>ids.has(m.priceId))))throw new ConflictException('按量Price已绑定其他已发布版本');}
       const updated = await tx.plan.updateMany({ where: { id, publication: 'DRAFT', revision: plan.revision }, data: { publication: 'PUBLISHED' } });
       if (!updated.count) throw new ConflictException('套餐状态已经变化');
       await this.audit(tx, orgId, actor, 'billing:plan_publish', id, { publication: 'DRAFT' }, { publication: 'PUBLISHED' });

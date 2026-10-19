@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "environment": "isolated Postgres 5548 + non-bypass RLS role + Stripe fixture (no external payment)",
+  "environment": "isolated Postgres 5559 + HTTP 3024 + non-bypass RLS role + Stripe fixture (no external payment)",
   "checks": [
     {
       "name": "initial migration deploys successfully to a fresh isolated database",
@@ -356,6 +356,154 @@
     },
     {
       "name": "customer catalog does not leak provider mappings",
+      "pass": true
+    },
+    {
+      "name": "multi-dimensional mixed plan validates and publishes",
+      "pass": true
+    },
+    {
+      "name": "pure usage plan publishes without a licensed price",
+      "pass": true
+    },
+    {
+      "name": "automatic metering event is durable and idempotent",
+      "pass": true
+    },
+    {
+      "name": "automatic event rejects changed quantity under same business ID",
+      "pass": true
+    },
+    {
+      "name": "business transaction rollback removes automatic metering intent",
+      "pass": true
+    },
+    {
+      "name": "parallel workers lease one metering operation",
+      "pass": true
+    },
+    {
+      "name": "unknown metering retry preserves provider event identifier",
+      "pass": true
+    },
+    {
+      "name": "metering beyond safe dedupe window requires review without resending",
+      "pass": true
+    },
+    {
+      "name": "expired worker cannot overwrite a newer lease token",
+      "pass": true
+    },
+    {
+      "name": "real message endpoint records a billable outbox event",
+      "pass": true
+    },
+    {
+      "name": "real project-list API automatically meters successful authorized calls",
+      "pass": true
+    },
+    {
+      "name": "unauthorized message does not generate a charge event",
+      "pass": true
+    },
+    {
+      "name": "trial-period metering is recorded but not charged",
+      "pass": true
+    },
+    {
+      "name": "checkout sends purchased seats and once-per-organization trial",
+      "pass": true
+    },
+    {
+      "name": "a subsequent checkout does not grant a second trial",
+      "pass": true
+    },
+    {
+      "name": "pure metered checkout includes only meter prices without quantity",
+      "pass": true
+    },
+    {
+      "name": "pure metered provider subscription maps back to the correct plan",
+      "pass": true
+    },
+    {
+      "name": "change preview persists proration date without updating subscription",
+      "pass": true
+    },
+    {
+      "name": "immediate change updates provider then synchronizes bought seats",
+      "pass": true
+    },
+    {
+      "name": "confirmation replay cannot charge again",
+      "pass": true
+    },
+    {
+      "name": "expired preview cannot mutate provider subscription",
+      "pass": true
+    },
+    {
+      "name": "unpaid proration keeps old seat entitlement",
+      "pass": true
+    },
+    {
+      "name": "later payment recovery finalizes change intent and new entitlement",
+      "pass": true
+    },
+    {
+      "name": "unknown change recovers applied provider state without another update",
+      "pass": true
+    },
+    {
+      "name": "period-end change schedules phases without lowering current access",
+      "pass": true
+    },
+    {
+      "name": "scheduled seat downgrade prevents reactivating an extra member",
+      "pass": true
+    },
+    {
+      "name": "scheduled project downgrade prevents growing beyond future capacity",
+      "pass": true
+    },
+    {
+      "name": "canceling a provider schedule releases future capacity reservations",
+      "pass": true
+    },
+    {
+      "name": "failed invoice opens one dunning case without duplicate reminders",
+      "pass": true
+    },
+    {
+      "name": "paid invoice closes dunning and stores line items and PDF",
+      "pass": true
+    },
+    {
+      "name": "trial warning is deduplicated and visible in the tenant notice center",
+      "pass": true
+    },
+    {
+      "name": "financial export matches payments refunds fees and integer net amounts",
+      "pass": true
+    },
+    {
+      "name": "financial export labels unverified payout rather than claiming settlement",
+      "pass": true
+    },
+    {
+      "name": "tenant owner cannot export platform financial data",
+      "pass": true
+    },
+    {
+      "name": "financial export enforces verified organization boundary",
+      "pass": true
+    },
+    {
+      "name": "missing balance transaction leaves fee and net unknown",
+      "pass": true
+    },
+    {
+      "name": "tenant owner cannot submit platform subscription changes",
       "pass": true
     }
   ]

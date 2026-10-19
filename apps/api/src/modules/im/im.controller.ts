@@ -15,6 +15,7 @@ import {
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
+import { MeteringService } from '../billing/metering.service';
 import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
 import { mkdirSync, writeFileSync, createReadStream, statSync } from 'fs';
@@ -39,6 +40,7 @@ export class ImController {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly realtime: RealtimeEventsService,
+    private readonly metering: MeteringService,
   ) {}
 
   /* ==================== 会话 ==================== */
@@ -458,6 +460,7 @@ export class ImController {
         include: { attachment: true },
       });
 
+      await this.metering.recordInTransaction(tx, org.organizationId, { businessId: msg.id, source: 'message', quantity: 1, occurredAt: msg.createdAt });
       await tx.conversation.update({
         where: { id },
         data: { lastMessageAt: msg.createdAt },

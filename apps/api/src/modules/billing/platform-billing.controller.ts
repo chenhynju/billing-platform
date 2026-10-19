@@ -1,5 +1,5 @@
 import { PrismaService } from '../../prisma/prisma.service';
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { Request } from 'express';
 import { OrgContextGuard } from '../../common/guards/org-context.guard';
 import { PlatformAdminGuard } from '../../common/guards/platform-admin.guard';
@@ -7,6 +7,10 @@ import { CurrentOrg, OrgContext } from '../../common/decorators/current-org.deco
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PlatformBillingService } from './platform-billing.service';
 import { StripeBillingService } from './stripe.service';
+import { MeteringService } from './metering.service';
+import { SubscriptionChangesService } from './subscription-changes.service';
+import { RevenueService } from './revenue.service';
+import { ChangePreviewDto } from './dto/platform-billing.dto';
 import { BenefitsService } from './benefits.service';
 import { BenefitDefinitionDto } from './dto/platform-billing.dto';
 import { BillingCheckoutDto, CouponDto, PlanConfigDto, RefundDto, UsageDto } from './dto/platform-billing.dto';
@@ -14,7 +18,11 @@ import { BillingCheckoutDto, CouponDto, PlanConfigDto, RefundDto, UsageDto } fro
 @Controller('admin/billing')
 @UseGuards(PlatformAdminGuard, OrgContextGuard)
 export class PlatformBillingController {
-  constructor(private readonly billing: PlatformBillingService, private readonly stripe: StripeBillingService, private readonly prisma: PrismaService, private readonly benefits: BenefitsService) {}
+  constructor(private readonly billing: PlatformBillingService, private readonly stripe: StripeBillingService, private readonly prisma: PrismaService, private readonly benefits: BenefitsService, private readonly metering: MeteringService, private readonly changes: SubscriptionChangesService, private readonly revenue: RevenueService) {}
+  @Post('metering/flush') flush(@CurrentOrg() org: OrgContext) { return this.metering.flush(org.organizationId); }
+  @Post('changes/preview') preview(@Body() dto: ChangePreviewDto, @CurrentOrg() org: OrgContext, @CurrentUser() user: {id:string}, @Req() req:Request) { return this.changes.preview(org.organizationId,dto,{id:user.id,traceId:req.traceId}); }
+  @Post('changes/:id/confirm') confirm(@Param('id') id:string,@CurrentOrg() org:OrgContext,@CurrentUser() user:{id:string},@Req() req:Request) { return this.changes.confirm(org.organizationId,id,{id:user.id,traceId:req.traceId}); }
+  @Get('revenue') exportRevenue(@Query('from') from:string,@Query('to') to:string,@CurrentOrg() org:OrgContext,@CurrentUser() user:{id:string},@Req() req:Request) { return this.revenue.report(org.organizationId,from,to,{id:user.id,traceId:req.traceId}); }
   @Get('benefit-definitions') definitions() { return this.benefits.definitions(); }
   @Post('benefit-definitions') define(@Body() dto: BenefitDefinitionDto, @CurrentOrg() org: OrgContext, @CurrentUser() user: { id: string }, @Req() req: Request) { return this.benefits.create(org.organizationId, dto, { id: user.id, traceId: req.traceId }); }
   @Post('portal') async portal(@CurrentOrg() org: OrgContext) {
@@ -23,7 +31,7 @@ export class PlatformBillingController {
     const session = await this.stripe.client().billingPortal.sessions.create({ customer: row.stripeCustomerId, return_url: this.stripe.webUrl() + '/payment-return' });
     return { url: session.url };
   }
-  @Post('checkout') checkout(@Body() dto: BillingCheckoutDto, @CurrentOrg() org: OrgContext) { return this.stripe.checkout(org.organizationId, dto.planCode, dto.interval); }
+  @Post('checkout') checkout(@Body() dto: BillingCheckoutDto, @CurrentOrg() org: OrgContext) { return this.stripe.checkout(org.organizationId, dto.planCode, dto.interval, dto.seats ?? 1); }
   @Get('plans') plans() { return this.billing.catalog(); }
   @Get('snapshot') snapshot(@CurrentOrg() org: OrgContext) { return this.billing.snapshot(org.organizationId); }
   @Post('plans') create(@Body() dto: PlanConfigDto, @CurrentOrg() org: OrgContext, @CurrentUser() user: { id: string }, @Req() req: Request) { return this.billing.createPlan(org.organizationId, dto, { id: user.id, traceId: req.traceId }); }

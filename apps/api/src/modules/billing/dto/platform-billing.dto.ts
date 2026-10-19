@@ -1,6 +1,10 @@
-import { ArrayMaxSize, IsArray, IsIn, IsInt, IsISO8601, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 export class PlanConfigDto {
+  @IsOptional() @IsInt() @Min(0) @Max(30) trialDays?: number;
+  @IsOptional() @IsBoolean() seatBased?: boolean;
+  @IsOptional() @IsIn(['FIXED','MIXED','METERED']) pricingMode?: string;
+  @IsOptional() @IsArray() @ArrayMaxSize(8) meters?: import('../pricing').MeterConfig[];
   @IsString() @Matches(/^[A-Z][A-Z0-9_-]{1,39}$/) code: string;
   @IsString() @MinLength(1) @MaxLength(80) name: string;
   @IsInt() @Min(0) @Max(100000000) monthlyMinor: number;
@@ -46,6 +50,15 @@ export class CouponDto {
 }
 
 export class BillingCheckoutDto {
+  @IsOptional() @IsInt() @Min(1) @Max(1000000) seats?: number;
   @IsString() planCode: string;
   @IsIn(['monthly', 'yearly']) interval: 'monthly' | 'yearly';
+}
+
+export class ChangePreviewDto {
+  @IsString() @MinLength(8) @MaxLength(100) key: string;
+  @IsString() planCode: string;
+  @IsIn(['monthly','yearly']) interval: 'monthly'|'yearly';
+  @IsInt() @Min(1) @Max(1000000) seats: number;
+  @IsIn(['now','period_end']) timing: 'now'|'period_end';
 }

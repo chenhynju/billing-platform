@@ -14,7 +14,7 @@ function fixture() {
     organization: { findUnique: async () => ({ id: 'org_1', stripeCustomerId: 'cus_1' }), update: async () => {} },
     billingEvent: { findUnique: async ({ where }) => events.has(where.provider_eventId.eventId) ? {} : null, create: async ({ data }) => events.add(data.eventId) },
     subscription: { findFirst: async () => null, updateMany: async () => {}, upsert: async () => {} },
-    plan: { findUniqueOrThrow: async ({ where }) => plans[where.code], findFirst: async ({where}) => where.OR[0].stripeMonthlyPriceId === 'price_pro' ? plans.PRO : null },
+    plan: { findMany: async()=>[], findUniqueOrThrow: async ({ where }) => plans[where.code], findFirst: async ({where}) => where.OR[0].stripeMonthlyPriceId === 'price_pro' ? plans.PRO : null },
     billingInvoice: {upsert:async()=>{}},
     billingCoupon: {findMany:async()=>[]},
     billingOperation: {findMany:async()=>[]},

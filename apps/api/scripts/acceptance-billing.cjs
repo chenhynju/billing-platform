@@ -6,9 +6,10 @@ const path = require('node:path');
 const cwd = path.resolve(__dirname, '..');
 const root = path.resolve(cwd, '../..');
 const evidenceDir = path.join(root, 'evidence/billing-platform');
-const pgDir = path.join(root, '.billing-test/postgres');
-const adminUrl = 'postgresql://billing_test:billing_test@127.0.0.1:5548/billing_test';
-Object.assign(process.env, { DATABASE_URL: adminUrl, DATABASE_ADMIN_URL: adminUrl, JWT_SECRET: 'billing-synthetic-acceptance-only', STRIPE_SECRET_KEY: 'sk_test_local_fixture', STRIPE_WEBHOOK_SECRET: 'whsec_local_fixture', BILLING_MODE: 'stripe', EMAIL_PROVIDER: 'console', APP_PORT: '3012', WEB_URL: 'http://localhost:3013', UPLOAD_ROOT: path.join(root, '.billing-test/uploads') });
+const pgPort=Number(process.env.BILLING_TEST_PG_PORT||5559),apiPort=Number(process.env.BILLING_TEST_API_PORT||3024),webPort=Number(process.env.BILLING_TEST_WEB_PORT||3025);
+const pgDir = path.join(root, '.billing-test',process.env.BILLING_TEST_DB_DIR||'lifecycle-v2-postgres');
+const adminUrl = `postgresql://billing_test:billing_test@127.0.0.1:${pgPort}/billing_test`;
+Object.assign(process.env, { DATABASE_URL: adminUrl, DATABASE_ADMIN_URL: adminUrl, JWT_SECRET: 'billing-synthetic-acceptance-only', STRIPE_SECRET_KEY: 'sk_test_local_fixture', STRIPE_WEBHOOK_SECRET: 'whsec_local_fixture', BILLING_MODE: 'stripe', EMAIL_PROVIDER: 'console', APP_PORT: String(apiPort), WEB_URL: 'http://localhost:'+webPort, UPLOAD_ROOT: path.join(root, '.billing-test/uploads') });
 process.chdir(cwd);
 const checks = [];
 const check = (name, value) => { assert.ok(value, name); checks.push({name,pass:true}); console.log('PASS '+name); };
@@ -19,11 +20,23 @@ function runCli(modulePath, args) {
 async function main() {
   const {default:EmbeddedPostgres}=await import('embedded-postgres');
   mkdirSync(path.dirname(pgDir),{recursive:true});
-  const pg=new EmbeddedPostgres({databaseDir:pgDir,user:'billing_test',password:'billing_test',port:5548,persistent:true,postgresFlags:['-h','127.0.0.1','-c','listen_addresses=127.0.0.1']});
+  let databaseStarted=false;
+  class AcceptancePostgres extends EmbeddedPostgres {
+    async stop() {
+      if(!databaseStarted)return;
+      if(process.platform!=='win32'){await super.stop();databaseStarted=false;return;}
+      const entry=require.resolve('@embedded-postgres/windows-x64',{paths:[path.dirname(require.resolve('embedded-postgres'))]});
+      const {pg_ctl}=await import(require('node:url').pathToFileURL(entry).href);
+      const stopped=spawnSync(pg_ctl,['-D',pgDir,'-m','fast','-w','stop'],{encoding:'utf8',timeout:30000,windowsHide:true});
+      if(stopped.status!==0){const status=spawnSync(pg_ctl,['-D',pgDir,'status'],{encoding:'utf8',timeout:10000,windowsHide:true});if(status.status===0)throw new Error('Cannot stop the synthetic PostgreSQL cluster safely');}
+      databaseStarted=false;
+    }
+  }
+  const pg=new AcceptancePostgres({databaseDir:pgDir,user:'billing_test',password:'billing_test',port:pgPort,persistent:true,postgresFlags:['-h','127.0.0.1','-c','listen_addresses=127.0.0.1']});
   let app,admin,db;
   try {
     if(!existsSync(path.join(pgDir,'PG_VERSION')))await pg.initialise();
-    await pg.start();
+    await pg.start();databaseStarted=true;
     const pgClient=pg.getPgClient();await pgClient.connect();
     const databases=await pgClient.query("SELECT datname FROM pg_database WHERE datname='billing_test'");
     if(!databases.rows.length)await pg.createDatabase('billing_test');
@@ -32,9 +45,8 @@ async function main() {
     await pg.createDatabase(migrationDb);
     const migrationUrl=new URL(adminUrl);migrationUrl.pathname='/'+migrationDb;process.env.DATABASE_URL=migrationUrl.toString();
     runCli('prisma/build/index.js',['migrate','deploy','--schema','prisma/schema.prisma']);
-    process.env.DATABASE_URL=adminUrl;
+    process.env.DATABASE_URL=migrationUrl.toString();
     check('initial migration deploys successfully to a fresh isolated database',true);
-    runCli('prisma/build/index.js',['db','push','--skip-generate','--schema','prisma/schema.prisma']);
     const {PrismaClient}=require('@prisma/client');
     admin=new PrismaClient();
     // All fixture writes are scoped to this explicitly named synthetic database.
@@ -75,7 +87,7 @@ async function main() {
     // Only delete previous acceptance operations in the isolated synthetic organization.
     await admin.billingOperation.deleteMany({where:{organizationId:'org1'}});
     await admin.billingCoupon.deleteMany({where:{organizationId:'org1'}});
-    process.env.DATABASE_URL='postgresql://billing_app:billing_app_synthetic@127.0.0.1:5548/billing_test';
+    process.env.DATABASE_URL=`postgresql://billing_app:billing_app_synthetic@127.0.0.1:${pgPort}/${migrationDb}`;
     const {PrismaService}=require('../dist/prisma/prisma.service');
     db=new PrismaService();
     const roles=await db.$queryRawUnsafe('SELECT rolsuper,rolbypassrls FROM pg_roles WHERE rolname=current_user');
@@ -137,10 +149,10 @@ async function main() {
     const {AppModule}=require('../dist/app.module');
     const moduleRef=await Test.createTestingModule({imports:[AppModule]}).overrideProvider(PlatformBillingService).useValue(service).overrideProvider(StripeBillingService).useValue(stripeAdapter).compile();
     app=moduleRef.createNestApplication({rawBody:true,logger:['error','warn']});
-    app.enableCors({origin:'http://localhost:3013',credentials:true});app.setGlobalPrefix('api/v1');app.useGlobalPipes(new ValidationPipe({whitelist:true,transform:true,forbidNonWhitelisted:true}));await app.listen(3012,'127.0.0.1');
+    app.enableCors({origin:'http://localhost:'+webPort,credentials:true});app.setGlobalPrefix('api/v1');app.useGlobalPipes(new ValidationPipe({whitelist:true,transform:true,forbidNonWhitelisted:true}));await app.listen(apiPort,'127.0.0.1');
     const jwt=new JwtService({secret:process.env.JWT_SECRET});
     const token=id=>jwt.sign({sub:id,email:id+'@billing.test',name:id},{expiresIn:'1h'});
-    async function call(user,org,route,method='GET',body){return fetch('http://127.0.0.1:3012/api/v1/admin/billing/'+route,{method,headers:{Authorization:'Bearer '+token(user),'x-organization-id':org,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});}
+    async function call(user,org,route,method='GET',body){return fetch('http://127.0.0.1:'+apiPort+'/api/v1/admin/billing/'+route,{method,headers:{Authorization:'Bearer '+token(user),'x-organization-id':org,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});}
     check('HTTP tenant owner cannot administer global plans',(await call('owner','org1','plans')).status===403);
     check('HTTP platform admin without client membership denied',(await call('foreign','org1','snapshot')).status===403);
     check('HTTP operator reads real persisted invoices',(await(await call('operator','org1','snapshot')).json()).invoices.length===1);
@@ -168,7 +180,7 @@ async function main() {
       providerStatus=status;
       const payload=JSON.stringify({id,type:'invoice.paid',livemode:false,data:{object:{customer:'cus_fixture'}}});
       const signature=valid?sdk.webhooks.generateTestHeaderString({payload,secret:'whsec_local_fixture'}):'t=1,v1=bad';
-      return fetch('http://127.0.0.1:3012/api/v1/billing/stripe/webhook',{method:'POST',headers:{'content-type':'application/json','stripe-signature':signature},body:payload});
+      return fetch('http://127.0.0.1:'+apiPort+'/api/v1/billing/stripe/webhook',{method:'POST',headers:{'content-type':'application/json','stripe-signature':signature},body:payload});
     }
     check('HTTP invalid webhook signature rejected before DB',(await webhook('evt_bad','active',false)).status===401);
     const eventId='evt_fixture_'+Date.now();
@@ -182,7 +194,7 @@ async function main() {
     check('signed past-due state revokes paid entitlement',(await admin.entitlement.findUnique({where:{organizationId:'org1'}})).planId===free.id);
     await webhook('evt_recovery_'+Date.now(),'active');
     check('signed recovery restores current paid entitlement',(await admin.entitlement.findUnique({where:{organizationId:'org1'}})).planId===metered.id);
-    async function product(user,route,method='GET',body,org='org1'){return fetch('http://127.0.0.1:3012/api/v1'+route,{method,headers:{Authorization:'Bearer '+token(user),'x-organization-id':org,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});}
+    async function product(user,route,method='GET',body,org='org1'){return fetch('http://127.0.0.1:'+apiPort+'/api/v1'+route,{method,headers:{Authorization:'Bearer '+token(user),'x-organization-id':org,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});}
     check('workspace list remains available to authorized organization owner',(await product('operator','/workspaces')).status===200);
     check('restricted project is hidden from ungranted member',!(await(await product('reader','/projects')).json()).some(p=>p.id==='project_restricted'));
     check('unguarded project detail guess is denied',(await product('reader','/projects/project_restricted')).status===404);
@@ -200,7 +212,7 @@ async function main() {
     check('READ grant does not allow writes',(await product('reader','/projects/project_restricted','PATCH',{name:'forbidden'})).status===404);
     check('READ grant allows inherited task reads',(await product('reader','/tasks?projectId=project_restricted')).status===200);
     const {io}=require('socket.io-client');
-    const socket=io('http://127.0.0.1:3012',{auth:{token:token('reader')},transports:['websocket'],forceNew:true});
+    const socket=io('http://127.0.0.1:'+apiPort,{auth:{token:token('reader')},transports:['websocket'],forceNew:true});
     try{
       await new Promise((resolve,reject)=>{socket.once('connect',resolve);socket.once('connect_error',reject);});
       check('authorized resource websocket room opens',(await socket.emitWithAck('project:open',{organizationId:'org1',projectId:'project_restricted'})).ok===true);
@@ -312,12 +324,13 @@ async function main() {
     await admin.entitlement.update({where:{organizationId:'org1'},data:{planId:benefitPlan.id}});
     await admin.subscription.update({where:{externalId:'sub_fixture'},data:{planId:benefitPlan.id}});
 
-    const publicPlans=await fetch('http://127.0.0.1:3012/api/v1/billing/plans');const publicRows=await publicPlans.json();
+    const publicPlans=await fetch('http://127.0.0.1:'+apiPort+'/api/v1/billing/plans');const publicRows=await publicPlans.json();
     check('customer catalog does not leak provider mappings',publicRows.every(p=>!Object.hasOwn(p,'stripeMonthlyPriceId')));
 
-    mkdirSync(evidenceDir,{recursive:true});writeFileSync(path.join(evidenceDir,'postgres-http-acceptance.json'),JSON.stringify({status:'passed',environment:'isolated Postgres 5548 + non-bypass RLS role + Stripe fixture (no external payment)',checks},null,2));
+    await require('./acceptance-lifecycle.cjs')({admin,db,service,stripeAdapter,fakeStripe,actor,call,product,check});
+    mkdirSync(evidenceDir,{recursive:true});writeFileSync(path.join(evidenceDir,'postgres-http-acceptance.json'),JSON.stringify({status:'passed',environment:`isolated Postgres ${pgPort} + HTTP ${apiPort} + non-bypass RLS role + Stripe fixture (no external payment)`,checks},null,2));
     console.log(`${checks.length}/${checks.length} isolated acceptance checks passed`);
-    if(process.argv.includes('--serve')){console.log('Synthetic fixture API remains available at http://localhost:3012; Ctrl+C to stop.');await new Promise(resolve=>process.once('SIGINT',resolve));}
+    if(process.argv.includes('--serve')){console.log('Synthetic fixture API remains available at http://localhost:'+apiPort+'; Ctrl+C to stop.');await new Promise(resolve=>process.once('SIGINT',resolve));}
   }finally{if(app)await app.close();if(db)await db.$disconnect();if(admin)await admin.$disconnect();await pg.stop();}
 }
 main().catch(e=>{console.error(e);mkdirSync(evidenceDir,{recursive:true});writeFileSync(path.join(evidenceDir,'postgres-http-acceptance.json'),JSON.stringify({status:'failed',error:e.message,checks},null,2));process.exitCode=1;});
