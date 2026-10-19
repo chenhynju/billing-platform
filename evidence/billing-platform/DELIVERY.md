@@ -75,3 +75,7 @@ The product retains TeamSpace multi-tenancy, organizations/workspaces, invitatio
 The latest acceptance uses the **complete AppModule**, replacing only the Stripe provider boundary. The result is **51/51 PASS**: previous billing checks plus 19 workspace/resource/Owner checks. It verifies restricted project/task/file access, cross-organization rejection, grant READ-only behavior, revocation, authorized/denied WebSocket room access, sequential and concurrent last-effective-owner protection, and preserved role/department endpoints.
 
 The full AppModule dependency graph was also initialized successfully. Existing TeamSpace historical evidence remains separate from these current results.
+
+## GitHub CI verification
+
+Independent Linux CI passed on source commit `737ac9c`: https://github.com/chenhynju/billing-platform/actions/runs/39254287227 . The workflow ran API/Web lint, Linux build (including standalone), API/Web tests, fresh migration and full-application isolated acceptance. This closes the Linux build gate; real Stripe payments and production remain NOT_RUN.
