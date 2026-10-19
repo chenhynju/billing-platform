@@ -10,7 +10,11 @@ export class PayPalBillingService {
   private token?: { value: string; until: number };
   constructor(private readonly config: ConfigService, private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly checkouts: CheckoutCoordinator) {}
   configuration() { return {enabled:!!(this.config.get('PAYPAL_CLIENT_ID')&&this.config.get('PAYPAL_CLIENT_SECRET')&&this.config.get('PAYPAL_WEBHOOK_ID')),mode:this.config.get('PAYPAL_ENV','sandbox'),currency:this.config.get('PAYPAL_CURRENCY','USD')}; }
-  base() { return this.config.get('PAYPAL_ENV')==='live'?'https://api-m.paypal.com':'https://api-m.sandbox.paypal.com'; }
+  base() {
+    const mode=this.config.get('PAYPAL_ENV','sandbox');
+    if(!['sandbox','live'].includes(mode))throw new ServiceUnavailableException('PAYPAL_ENV 必须为 sandbox 或 live');
+    if(mode==='live'&&this.config.get('ALLOW_LIVE_BILLING')!=='true')throw new ServiceUnavailableException('真实扣款未启用，请使用PayPal sandbox');
+    return this.config.get('PAYPAL_ENV')==='live'?'https://api-m.paypal.com':'https://api-m.sandbox.paypal.com'; }
   map(): Record<string,{monthly?:string;yearly?:string}> { try{return JSON.parse(this.config.get('PAYPAL_PLAN_MAP')||'{}');}catch{throw new ServiceUnavailableException('PAYPAL_PLAN_MAP 无效');} }
   async request(path:string, method='GET', body?:unknown, requestId?:string):Promise<any> {
     if (!this.token || this.token.until<Date.now()) {
@@ -27,14 +31,16 @@ export class PayPalBillingService {
   async checkout(orgId:string,code:string,interval:'monthly'|'yearly') {
     if(!this.configuration().enabled)throw new ServiceUnavailableException('PayPal 与 Webhook 配置未就绪');
     const planId=this.map()[code]?.[interval];if(!planId)throw new BadRequestException('该套餐未配置 PayPal 价格');
-    const plan=await this.prisma.plan.findUnique({where:{code}});if(!plan||plan.status!=='NORMAL')throw new BadRequestException('套餐不可用');
+    const plan=await this.prisma.plan.findUnique({where:{code}});if(!plan||plan.status!=='NORMAL'||plan.publication!=='PUBLISHED')throw new BadRequestException('套餐不可用');
+    if(plan.pricingMode!=='FIXED'||plan.seatBased||plan.trialDays||plan.stripeMeteredPriceId||(Array.isArray(plan.meters)&&plan.meters.length))throw new BadRequestException('PayPal首版仅支持固定订阅，不支持试用、席位或按量套餐');
+    if(plan.currency.toUpperCase()!==this.configuration().currency)throw new BadRequestException('PayPal币种与本地套餐不一致');
     const remote=await this.request(`/v1/billing/plans/${encodeURIComponent(planId)}`);
     const cycle=remote.billing_cycles?.find((c:any)=>c.tenure_type==='REGULAR');
     if(remote.status!=='ACTIVE'||!cycle||cycle.frequency.interval_unit!==(interval==='yearly'?'YEAR':'MONTH')||cycle.frequency.interval_count!==1||Number(cycle.pricing_scheme.fixed_price.value)!==Number(interval==='yearly'?plan.priceYearly:plan.priceMonthly)||cycle.pricing_scheme.fixed_price.currency_code!==this.configuration().currency)throw new BadRequestException('PayPal 价格、币种或周期与本地套餐不一致');
     const org=await this.checkouts.reserve(orgId,'paypal',`${code}:${interval}`);
     if(org.checkoutUrl)return{url:org.checkoutUrl,subscriptionId:org.checkoutSessionId};
     const web=this.config.get('WEB_URL','http://localhost:3000').replace(/\/$/,'');
-    const subscription=await this.request('/v1/billing/subscriptions','POST',{plan_id:planId,custom_id:orgId,application_context:{brand_name:'TeamSpace',user_action:'SUBSCRIBE_NOW',return_url:web+'/billing?paypal=returned',cancel_url:web+'/billing?paypal=canceled'}},org.checkoutAttemptId!);
+    const subscription=await this.request('/v1/billing/subscriptions','POST',{plan_id:planId,custom_id:orgId,application_context:{brand_name:'Billing Platform',user_action:'SUBSCRIBE_NOW',return_url:web+'/payment-return?provider=paypal&result=returned',cancel_url:web+'/payment-return?provider=paypal&result=canceled'}},org.checkoutAttemptId!);
     const url=subscription.links?.find((l:any)=>l.rel==='approve')?.href;if(!url)throw new ServiceUnavailableException('PayPal 未返回授权地址');
     await this.prisma.withOrg(orgId,tx=>tx.organization.update({where:{id:orgId},data:{paypalSubscriptionId:subscription.id,checkoutSessionId:subscription.id,checkoutUrl:url}}));
     return{url,subscriptionId:subscription.id};
@@ -91,7 +97,7 @@ export class PayPalBillingService {
         const data={organizationId:orgId,planId:localPlan.id,provider:'paypal',status:status as 'ACTIVE'|'PAST_DUE'|'CANCELED',currentPeriodStart:start,currentPeriodEnd:end,seats:1};
         await tx.subscription.updateMany({where:{organizationId:orgId,provider:'sandbox',status:{in:['ACTIVE','PAST_DUE']}},data:{status:'CANCELED'}});
         await tx.subscription.upsert({where:{externalId:id},create:{...data,externalId:id},update:data});
-        await this.audit.record(tx,{organizationId:orgId,actorId:null,title:'PayPal 订阅对账',action:'billing:paypal_sync',resourceType:'Subscription',resourceId:id,before:old,after:{status,planCode:plan.code},traceId:event?.id??'paypal:reconcile'});
+        await this.audit.record(tx,{organizationId:orgId,actorId:null,title:'PayPal 订阅对账',mandatory:true,action:'billing:paypal_sync',resourceType:'Subscription',resourceId:id,before:old,after:{status,planCode:plan.code},traceId:event?.id??'paypal:reconcile'});
       }
       if(event)await tx.billingEvent.create({data:{organizationId:orgId,provider:'paypal',eventId:event.id,type:event.event_type,payload:{subscriptionId:id,status},processed:true}});
       return{received:true,status,planCode:paid?code:'FREE',ignored:!!other};

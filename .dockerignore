@@ -12,3 +12,11 @@ node_modules
 *.bundle
 .test-runs
 backups
+
+.billing-test
+**/.next-*
+evidence
+
+**/.pgdata*
+**/*.tsbuildinfo
+.trae

@@ -1,0 +1,54 @@
+{
+  "status": "passed",
+  "mode": "Stripe TEST provider API + deployed HTTP; no real funds",
+  "orgId": "cmvfngezf0002vsgu8l9buh09",
+  "customerId": "cus_VTIsyIyOwkU2UO",
+  "subscriptionId": "sub_1USMGnEQmZqkfz2eMLgk3qhk",
+  "testClockId": "clock_1USMGlEQmZqkfz2e90Fl5exJ",
+  "initialInvoiceId": "in_1USMGnEQmZqkfz2eKl3xQwAb",
+  "refundId": "re_3USMGnEQmZqkfz2e0Edpth2x",
+  "realWebhookEvents": 0,
+  "webhookStatus": "PENDING_DNS",
+  "checks": [
+    {
+      "name": "real Stripe TEST subscription charges simulated Visa successfully",
+      "pass": true
+    },
+    {
+      "name": "real Stripe TEST initial invoice is paid in USD cents",
+      "pass": true
+    },
+    {
+      "name": "deployed API grants the mapped plan after real provider reconciliation",
+      "pass": true
+    },
+    {
+      "name": "deployed API persists and submits real TEST partial refund",
+      "pass": true
+    },
+    {
+      "name": "real TEST refund replay reuses provider refund identifier",
+      "pass": true
+    },
+    {
+      "name": "real TEST revenue report includes payment and refund with unverified payout",
+      "pass": true
+    },
+    {
+      "name": "Test Clock renewal with a declining test method becomes past_due",
+      "pass": true
+    },
+    {
+      "name": "deployed API revokes paid access after actual sandbox renewal failure",
+      "pass": true
+    },
+    {
+      "name": "actual sandbox payment recovery restores active subscription",
+      "pass": true
+    },
+    {
+      "name": "actual sandbox cancellation revokes subscription",
+      "pass": true
+    }
+  ]
+}

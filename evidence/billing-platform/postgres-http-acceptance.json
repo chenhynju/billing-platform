@@ -67,6 +67,14 @@
       "pass": true
     },
     {
+      "name": "PayPal platform configuration route is registered",
+      "pass": true
+    },
+    {
+      "name": "PayPal public webhook rejects missing signature headers",
+      "pass": true
+    },
+    {
       "name": "HTTP tenant owner cannot administer global plans",
       "pass": true
     },

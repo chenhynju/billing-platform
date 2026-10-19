@@ -25,6 +25,10 @@
 
 本轮状态盘点与缺口见 [当前状况](docs/BILLING-CURRENT-STATE.md)，实施规则见 [详细设计](docs/BILLING-LIFECYCLE-DESIGN.md)，最终验收与外部验证边界见 [交付记录](evidence/billing-platform/LIFECYCLE-DELIVERY.md)。新增多维计量投递、席位/试用、升降级费用预览及预约、催收状态和财务 CSV；保留原多租户及资源权限。
 
+## 线上沙箱与生产启用
+
+[线上部署及实测边界](evidence/billing-platform/ONLINE-SANDBOX-20261020.md) · [Stripe与PayPal生产启用手册](docs/PAYMENTS-PRODUCTION-RUNBOOK.md)。当前使用测试支付，正式域名DNS、真实公网回调与PayPal买家批准仍待验收。
+
 ## 本地开发
 
 Node.js 22；依赖由 `pnpm-lock.yaml` 固定。内部工作区包名暂沿用 `@teamspace/*`。

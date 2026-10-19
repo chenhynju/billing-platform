@@ -4,11 +4,12 @@ import { CreditCard, FileText, Layers3, RefreshCw, Plus, TicketPercent, Activity
 import { Card, Button, Badge, Input, Field, Select, Modal, Empty } from '@/components/ui';
 import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/auth';
+import { PayPalBilling } from '@/components/paypal-billing';
 import { BillingLifecycle, MeterEditor } from '@/components/billing-lifecycle';
 import { BenefitDefinitions, BenefitEditor, BenefitMatrix, BenefitInputs, Definition } from '@/components/billing-benefits';
 
 type Row = Record<string, any>;
-const tabs = ['套餐配置', '权益目录', '权益矩阵', '客户订阅', '用量计费', '优惠券', '账单与退款', '事件与对账', '订阅变更', '计量投递', '催收', '收入核对'] as const;
+const tabs = ['套餐配置', '权益目录', '权益矩阵', '客户订阅', '用量计费', '优惠券', '账单与退款', '事件与对账', '订阅变更', '计量投递', '催收', '收入核对', 'PayPal订阅'] as const;
 type Tab = typeof tabs[number];
 const label: Record<string, string> = { DRAFT: '草稿', PUBLISHED: '已发布', ARCHIVED: '已归档', LEGACY: '历史套餐', ACTIVE: '生效中', PAST_DUE: '逾期', CANCELED: '已取消', PENDING: '待确认', UNKNOWN: '结果待核对', SUBMITTED: '已提交计量', SUCCEEDED: '已完成', FAILED: '失败', paid: '已支付', open: '待支付', draft: '草稿', refunded: '已退款', partially_refunded: '部分退款', unpaid: '未支付', failed: '支付失败' };
 const money = (minor: number, currency = 'usd') => new Intl.NumberFormat('zh-CN', { style: 'currency', currency }).format(minor / 100);
@@ -107,6 +108,7 @@ export default function BillingPage() {
         {tab === '用量计费' && <Button disabled={busy || !config?.enabled} onClick={() => open('usage')}>登记用量</Button>}
         {tab === '事件与对账' && <Button disabled={busy || !config?.enabled} onClick={() => action('reconcile')}>{busy ? '正在对账…' : '同步 Stripe 当前状态'}</Button>}
       </div>
+      {tab === 'PayPal订阅' && <PayPalBilling key={orgId} plans={plans} refresh={refresh}/>}
       {tab === '套餐配置' && <Table headings={['套餐 / 版本编码', '固定价格', '权益配额', '按量价格', '状态', '操作']} rows={plans.map(p => [<div key={p.id}><b>{p.name}</b><p className="text-xs text-slate-400 mt-1">{p.code}</p></div>, `${money(Number(p.priceMonthly) * 100, p.currency)} / 月 · ${money(Number(p.priceYearly) * 100, p.currency)} / 年`, `${p.seatsIncluded} 席位 · ${p.aiCredits.toLocaleString()} tokens · ${p.maxProjects} 项目 · ${p.storageGb} GB`, p.meters?.length ? p.meters.map((m: Row) => `${m.key}: ${money(m.unitAmount, p.currency)} / 单位`).join('；') : p.meterEventName ? `${money(p.usageUnitAmount, p.currency)} / 单位 · ${p.meterEventName}` : '未启用', <Status key="status" value={p.publication} />, <div key="actions" className="flex gap-2"><Button size="sm" variant="secondary" disabled={busy} onClick={() => copyPlan(p)}>复制为新档位</Button>{p.publication === 'DRAFT' && <Button size="sm" variant="secondary" disabled={busy} onClick={() => open('plan', p)}>编辑草稿</Button>}{p.publication === 'DRAFT' && <Button size="sm" disabled={busy} onClick={() => action(`plans/${p.id}/publish`)}>校验并发布</Button>}{p.publication !== 'ARCHIVED' && p.code !== 'FREE' && <Button size="sm" variant="secondary" disabled={busy} onClick={() => action(`plans/${p.id}/archive`)}>归档</Button>}<Button size="sm" variant="ghost" onClick={() => setDetail(p)}>详情</Button></div>])} />}
       {['订阅变更','计量投递','催收','收入核对'].includes(tab) && <BillingLifecycle key={orgId} tab={tab} plans={plans} data={data} refresh={refresh} />}
       {tab === '权益目录' && <BenefitDefinitions definitions={definitions} refresh={refresh} />}

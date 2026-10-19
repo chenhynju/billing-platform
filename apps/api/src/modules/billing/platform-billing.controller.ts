@@ -7,6 +7,7 @@ import { CurrentOrg, OrgContext } from '../../common/decorators/current-org.deco
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { PlatformBillingService } from './platform-billing.service';
 import { StripeBillingService } from './stripe.service';
+import { PayPalBillingService } from './paypal.service';
 import { MeteringService } from './metering.service';
 import { SubscriptionChangesService } from './subscription-changes.service';
 import { RevenueService } from './revenue.service';
@@ -18,7 +19,11 @@ import { BillingCheckoutDto, CouponDto, PlanConfigDto, RefundDto, UsageDto } fro
 @Controller('admin/billing')
 @UseGuards(PlatformAdminGuard, OrgContextGuard)
 export class PlatformBillingController {
-  constructor(private readonly billing: PlatformBillingService, private readonly stripe: StripeBillingService, private readonly prisma: PrismaService, private readonly benefits: BenefitsService, private readonly metering: MeteringService, private readonly changes: SubscriptionChangesService, private readonly revenue: RevenueService) {}
+  constructor(private readonly paypal: PayPalBillingService, private readonly billing: PlatformBillingService, private readonly stripe: StripeBillingService, private readonly prisma: PrismaService, private readonly benefits: BenefitsService, private readonly metering: MeteringService, private readonly changes: SubscriptionChangesService, private readonly revenue: RevenueService) {}
+  @Get('paypal/configuration') paypalConfiguration() { return this.paypal.configuration(); }
+  @Post('paypal/checkout') paypalCheckout(@Body() dto: BillingCheckoutDto, @CurrentOrg() org: OrgContext) { if((dto.seats??1)!==1)throw new BadRequestException('PayPal固定套餐数量必须为1'); return this.paypal.checkout(org.organizationId,dto.planCode,dto.interval); }
+  @Post('paypal/reconcile') paypalReconcile(@CurrentOrg() org: OrgContext) { return this.paypal.reconcile(org.organizationId); }
+  @Post('paypal/cancel') paypalCancel(@CurrentOrg() org: OrgContext) { return this.paypal.cancel(org.organizationId); }
   @Post('metering/flush') flush(@CurrentOrg() org: OrgContext) { return this.metering.flush(org.organizationId); }
   @Post('changes/preview') preview(@Body() dto: ChangePreviewDto, @CurrentOrg() org: OrgContext, @CurrentUser() user: {id:string}, @Req() req:Request) { return this.changes.preview(org.organizationId,dto,{id:user.id,traceId:req.traceId}); }
   @Post('changes/:id/confirm') confirm(@Param('id') id:string,@CurrentOrg() org:OrgContext,@CurrentUser() user:{id:string},@Req() req:Request) { return this.changes.confirm(org.organizationId,id,{id:user.id,traceId:req.traceId}); }

@@ -18,3 +18,6 @@ test('PayPal stale payload follows current provider state',async()=>{const f=fix
 test('PayPal requires transmission headers',async()=>{const f=fixture();await assert.rejects(f.service.verify({},f.event('WH-1')),e=>e.getStatus()===401);});
 test('PayPal rejects failed official verification',async()=>{const f=fixture();const headers=Object.fromEntries(['auth-algo','cert-url','transmission-id','transmission-sig','transmission-time'].map(x=>['paypal-'+x,'test']));await assert.rejects(f.service.verify(headers,f.event('WH-1')),e=>e.getStatus()===401);});
 test('PayPal defaults to sandbox endpoint',()=>{const f=fixture();assert.equal(f.service.base(),'https://api-m.sandbox.paypal.com');});
+
+test('PayPal live endpoint requires explicit money gate',()=>{const s=new PayPalBillingService(new ConfigService({PAYPAL_ENV:'live'}),{},{},{});assert.throws(()=>s.base(),e=>e.getStatus()===503);});
+test('PayPal refuses unknown environment instead of silently selecting sandbox',()=>{const s=new PayPalBillingService(new ConfigService({PAYPAL_ENV:'production'}),{},{},{});assert.throws(()=>s.base(),e=>e.getStatus()===503);});

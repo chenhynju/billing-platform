@@ -1,0 +1,46 @@
+{
+  "status": "passed",
+  "basis": "real providers checkout creation only; payments and webhook pending",
+  "checks": [
+    {
+      "name": "deployed database and Redis ready",
+      "pass": true
+    },
+    {
+      "name": "independent sandbox administrator can sign in",
+      "pass": true
+    },
+    {
+      "name": "platform administrator has two isolated sandbox organizations",
+      "pass": true
+    },
+    {
+      "name": "deployed Stripe is test mode",
+      "pass": true
+    },
+    {
+      "name": "deployed PayPal is sandbox mode",
+      "pass": true
+    },
+    {
+      "name": "real Stripe Test Checkout session created",
+      "pass": true
+    },
+    {
+      "name": "Stripe checkout replay reuses session",
+      "pass": true
+    },
+    {
+      "name": "real PayPal Sandbox approval created",
+      "pass": true
+    },
+    {
+      "name": "PayPal checkout replay reuses subscription",
+      "pass": true
+    },
+    {
+      "name": "unapproved PayPal checkout grants no paid subscription",
+      "pass": true
+    }
+  ]
+}

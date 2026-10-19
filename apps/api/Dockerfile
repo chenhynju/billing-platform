@@ -8,6 +8,7 @@ COPY apps/api/package.json apps/api/
 RUN pnpm install --frozen-lockfile --filter @teamspace/api...
 
 FROM deps AS build
+RUN apk add --no-cache openssl
 COPY apps/api apps/api
 RUN pnpm --filter @teamspace/api exec prisma generate \
  && pnpm --filter @teamspace/api run build
@@ -25,6 +26,7 @@ COPY --from=build /repo/apps/api/dist ./apps/api/dist
 COPY --from=build /repo/apps/api/prisma ./apps/api/prisma
 COPY --from=build /repo/apps/api/scripts ./apps/api/scripts
 COPY --from=build /repo/apps/api/package.json ./apps/api/package.json
+COPY --from=build /repo/apps/api/tsconfig*.json ./apps/api/
 RUN mkdir -p /data/uploads && chown app:app /data/uploads
 USER app
 EXPOSE 3001

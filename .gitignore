@@ -37,3 +37,6 @@ backups/
 
 # Deployment secrets
 deploy/billing.env
+
+deploy/billing-admin.env
+deploy/sandbox-access.env

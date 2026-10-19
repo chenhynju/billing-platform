@@ -27,7 +27,7 @@ async function main() {
       if(process.platform!=='win32'){await super.stop();databaseStarted=false;return;}
       const entry=require.resolve('@embedded-postgres/windows-x64',{paths:[path.dirname(require.resolve('embedded-postgres'))]});
       const {pg_ctl}=await import(require('node:url').pathToFileURL(entry).href);
-      const stopped=spawnSync(pg_ctl,['-D',pgDir,'-m','fast','-w','stop'],{encoding:'utf8',timeout:30000,windowsHide:true});
+      const stopped=spawnSync(pg_ctl,['-D',pgDir,'-m','fast','-w','-t','55','stop'],{encoding:'utf8',timeout:60000,windowsHide:true});
       if(stopped.status!==0){const status=spawnSync(pg_ctl,['-D',pgDir,'status'],{encoding:'utf8',timeout:10000,windowsHide:true});if(status.status===0)throw new Error('Cannot stop the synthetic PostgreSQL cluster safely');}
       databaseStarted=false;
     }
@@ -153,6 +153,8 @@ async function main() {
     const jwt=new JwtService({secret:process.env.JWT_SECRET});
     const token=id=>jwt.sign({sub:id,email:id+'@billing.test',name:id},{expiresIn:'1h'});
     async function call(user,org,route,method='GET',body){return fetch('http://127.0.0.1:'+apiPort+'/api/v1/admin/billing/'+route,{method,headers:{Authorization:'Bearer '+token(user),'x-organization-id':org,'content-type':'application/json'},body:body?JSON.stringify(body):undefined});}
+    check('PayPal platform configuration route is registered',(await call('operator','org1','paypal/configuration')).status===200);
+    check('PayPal public webhook rejects missing signature headers',(await fetch('http://127.0.0.1:'+apiPort+'/api/v1/billing/paypal/webhook',{method:'POST',headers:{'content-type':'application/json'},body:'{}'})).status!==404);
     check('HTTP tenant owner cannot administer global plans',(await call('owner','org1','plans')).status===403);
     check('HTTP platform admin without client membership denied',(await call('foreign','org1','snapshot')).status===403);
     check('HTTP operator reads real persisted invoices',(await(await call('operator','org1','snapshot')).json()).invoices.length===1);

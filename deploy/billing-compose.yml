@@ -13,11 +13,15 @@ services:
       timeout: 5s
       retries: 10
     restart: unless-stopped
+    logging: &logs
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
     mem_limit: 512m
   redis:
     image: redis:7-alpine
     command: [redis-server, --maxmemory, 96mb, --maxmemory-policy, allkeys-lru]
     restart: unless-stopped
+    logging: *logs
     mem_limit: 128m
   api:
     image: billing-platform-api:${RELEASE_TAG:?set reviewed commit tag}
@@ -29,8 +33,8 @@ services:
       APP_PORT: 3001
       NODE_ENV: production
       BILLING_MODE: stripe
-      ALLOW_LIVE_BILLING: 'false'
-      BILLING_WORKER_ENABLED: 'false'
+      ALLOW_LIVE_BILLING: ${ALLOW_LIVE_BILLING:-false}
+      BILLING_WORKER_ENABLED: ${BILLING_WORKER_ENABLED:-false}
       UPLOAD_ROOT: /data/uploads
       REDIS_URL: redis://redis:6379
     ports: ['127.0.0.1:3111:3001']
@@ -39,6 +43,7 @@ services:
       postgres: {condition: service_healthy}
       redis: {condition: service_started}
     restart: unless-stopped
+    logging: *logs
     mem_limit: 768m
 volumes:
   billing_postgres:

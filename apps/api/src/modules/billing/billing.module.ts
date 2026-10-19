@@ -12,7 +12,9 @@ import { PlatformBillingService } from './platform-billing.service';
 import { SubscriptionChangesService } from './subscription-changes.service';
 import { RevenueService } from './revenue.service';
 import { MeteringService } from './metering.service';
+import { PayPalController } from './paypal.controller';
+import { PayPalBillingService } from './paypal.service';
 import { BenefitsService } from './benefits.service';
 
-@Module({ imports: [AuditModule, RealtimeModule], controllers: [BillingController, StripeController, PlatformBillingController], providers: [WebhookIngestService, BillingLifecycleService, StripeBillingService, CheckoutCoordinator, PlatformBillingService, BenefitsService, MeteringService, SubscriptionChangesService, RevenueService], exports: [BenefitsService, MeteringService] })
+@Module({ imports: [AuditModule, RealtimeModule], controllers: [BillingController, StripeController, PayPalController, PlatformBillingController], providers: [PayPalBillingService, WebhookIngestService, BillingLifecycleService, StripeBillingService, CheckoutCoordinator, PlatformBillingService, BenefitsService, MeteringService, SubscriptionChangesService, RevenueService], exports: [BenefitsService, MeteringService] })
 export class BillingModule {}

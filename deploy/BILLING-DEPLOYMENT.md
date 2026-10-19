@@ -1,6 +1,6 @@
 # Vercel前端 + 腾讯云后端部署方案
 
-状态：配置与操作方案已准备；本阶段不把历史TeamSpace上线证据当作当前工程已发布。
+状态更新（2026-10-20）：独立Vercel前端与腾讯云API/数据库/Redis已部署。域名DNS、公网Webhook与PayPal买家批准仍待验收；详见当前上线记录。下文保留部署操作方法。
 
 ## 环境核实与磁盘
 
@@ -37,3 +37,16 @@
 独立Stripe Test Checkout、真实签名Webhook、Test Clock试用结束/续费失败/补缴、升级差额/到期降级、多维Meter出账、退款及收入CSV需逐项留证。不能复用旧TeamSpace测试截图。
 
 发布前备份本项目DB/上传卷，记录提交/镜像digest和配置版本。迁移为新增字段；回滚旧镜像时保留新schema及增量业务数据，不覆盖恢复老数据库。新站点出问题只切回本项目镜像，不动其他产品。
+
+## 本轮实际结果
+
+- Vercel工作区purelamp、独立项目billing-platform，干净源发布`dpl_CSQ8iQJieU1RLy5puGpzqsShpYrt`已READY；默认地址`https://billing-platform-bx2hxelxr-purelamp.vercel.app`。正式域名alias为billing.purelamp.uk，DNS尚待保存/验证。
+- 腾讯云`/opt/billandcharge`，Compose项目billing-platform，API仅回环3111；独立数据库/Redis/上传卷。镜像`sandbox-v1`已真实构建，OpenSSL在构建和运行阶段一致。三条迁移、RLS、无固定密码的基础初始化已完成；应用角色billing_app的superuser/bypassrls均false。
+- 当前支付使用现有账户的Test/Sandbox服务端凭据，新建独立Billing Platform Product/Price/Plan/Webhook，不改旧TeamSpace回调。生产必须另建凭据/资源与数据库。
+- Caddy新增独立billing-platform.caddy，使用root部署会话平滑reload；未更改其他站点文件权限。原systemctl reload因既有shop配置读取权限失败，已通过root CLI加载完整配置解决，原TeamSpace前后端仍200。
+- 当前磁盘实测83%、9.9GB可用；该变化为当时实测，不归因于本轮清理。未为本项目删除其他产品数据/镜像/卷。
+- API健康、真实双渠道建单/幂等、真实Stripe Test付款/退款/Test Clock失败补缴取消已验证。公网DNS与完整托管页付款回调不应视作已通过。
+
+本机管理员凭据在忽略目录`.test-runs/deploy/sandbox-access.env`；服务端权限0600。不要提交或粘贴到问题单。支付链接在同目录checkout-links.json，含测试会话能力，仅交给本轮验收人员。
+
+[生产双支付操作手册](../docs/PAYMENTS-PRODUCTION-RUNBOOK.md)。
