@@ -330,6 +330,7 @@ async function main() {
     check('customer catalog does not leak provider mappings',publicRows.every(p=>!Object.hasOwn(p,'stripeMonthlyPriceId')));
 
     await require('./acceptance-lifecycle.cjs')({admin,db,service,stripeAdapter,fakeStripe,actor,call,product,check});
+    await require('./acceptance-fixed-term.cjs')({admin,db,service,stripeAdapter,fakeStripe,actor,call,check});
     mkdirSync(evidenceDir,{recursive:true});writeFileSync(path.join(evidenceDir,'postgres-http-acceptance.json'),JSON.stringify({status:'passed',environment:`isolated Postgres ${pgPort} + HTTP ${apiPort} + non-bypass RLS role + Stripe fixture (no external payment)`,checks},null,2));
     console.log(`${checks.length}/${checks.length} isolated acceptance checks passed`);
     if(process.argv.includes('--serve')){console.log('Synthetic fixture API remains available at http://localhost:'+apiPort+'; Ctrl+C to stop.');await new Promise(resolve=>process.once('SIGINT',resolve));}

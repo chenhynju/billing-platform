@@ -34,7 +34,8 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     ".next-lifecycle/types/**/*.ts",
-    ".next-sandbox/types/**/*.ts"
+    ".next-sandbox/types/**/*.ts",
+    ".next-fixed-term/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

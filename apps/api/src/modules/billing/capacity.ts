@@ -1,8 +1,10 @@
+import { expireFixedTerms } from './fixed-term-expiry';
 import { ConflictException } from '@nestjs/common';
 import { TxClient } from '../../prisma/prisma.service';
 /** Lock before reading counts. Pending purchased seats and scheduled downgrades also reserve a ceiling. */
 export async function billingCapacity(tx:TxClient,orgId:string){
   await tx.$executeRaw`SELECT id FROM org_organization WHERE id = ${orgId} FOR UPDATE`;
+  await expireFixedTerms(tx,orgId,'billing:capacity');
   const entitlement=await tx.entitlement.findUnique({where:{organizationId:orgId}});
   let seats=entitlement?.seatsIncluded??Number.MAX_SAFE_INTEGER,projects=entitlement?.maxProjects??Number.MAX_SAFE_INTEGER;
   const org=await tx.organization.findUniqueOrThrow({where:{id:orgId}});

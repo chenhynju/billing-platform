@@ -513,6 +513,138 @@
     {
       "name": "tenant owner cannot submit platform subscription changes",
       "pass": true
+    },
+    {
+      "name": "FT01 owner cannot configure fixed-term tiers",
+      "pass": true
+    },
+    {
+      "name": "FT01 rejects {\"termDays\":0}",
+      "pass": true
+    },
+    {
+      "name": "FT01 rejects {\"termDays\":1096}",
+      "pass": true
+    },
+    {
+      "name": "FT01 rejects {\"purchaseMode\":\"LIFETIME\"}",
+      "pass": true
+    },
+    {
+      "name": "FT01 rejects {\"stripeMonthlyPriceId\":\"price_recurring\"}",
+      "pass": true
+    },
+    {
+      "name": "FT01 rejects {\"trialDays\":7}",
+      "pass": true
+    },
+    {
+      "name": "FT01 admin persists finite term and one-time price",
+      "pass": true
+    },
+    {
+      "name": "FT01 publish rejects a recurring channel price",
+      "pass": true
+    },
+    {
+      "name": "FT01 one-time price validates and publishes",
+      "pass": true
+    },
+    {
+      "name": "FT01 published fixed term is immutable",
+      "pass": true
+    },
+    {
+      "name": "FT02 recurring interval cannot buy fixed term",
+      "pass": true
+    },
+    {
+      "name": "FT03 mandatory intent audit failure prevents external creation",
+      "pass": true
+    },
+    {
+      "name": "FT03 unknown creation keeps one durable payment intent",
+      "pass": true
+    },
+    {
+      "name": "FT03 unknown beyond safe idempotency window needs review",
+      "pass": true
+    },
+    {
+      "name": "FT03 retry reuses exact provider idempotency key",
+      "pass": true
+    },
+    {
+      "name": "FT02 creates payment checkout with no subscription or trial",
+      "pass": true
+    },
+    {
+      "name": "FT03 pending replay returns same link without provider request",
+      "pass": true
+    },
+    {
+      "name": "FT04 unpaid checkout never grants fixed-term rights",
+      "pass": true
+    },
+    {
+      "name": "FT04 amount mismatch rolls back grant and event",
+      "pass": true
+    },
+    {
+      "name": "FT04 confirmed payment grants exactly three seats for 90 days",
+      "pass": true
+    },
+    {
+      "name": "FT05 duplicate event is acknowledged without another grant",
+      "pass": true
+    },
+    {
+      "name": "FT05 fresh replay cannot extend validity",
+      "pass": true
+    },
+    {
+      "name": "FT02 active term also blocks a second payment channel",
+      "pass": true
+    },
+    {
+      "name": "FT02 active term blocks repeat purchase",
+      "pass": true
+    },
+    {
+      "name": "FT07 partial refund retains seats and original term",
+      "pass": true
+    },
+    {
+      "name": "FT07 full refund revokes remaining term and falls back to FREE",
+      "pass": true
+    },
+    {
+      "name": "FT06 authorized HTTP request enforces expiry",
+      "pass": true
+    },
+    {
+      "name": "FT06 expiry preserves membership and project data",
+      "pass": true
+    },
+    {
+      "name": "FT06 expiry replay is idempotent",
+      "pass": true
+    },
+    {
+      "name": "FT06 after expiry a customer may actively buy a new finite window",
+      "pass": true
+    },
+    {
+      "name": "FT07 old refund replay cannot revoke a later paid purchase",
+      "pass": true
+    },
+    {
+      "name": "FT08 foreign tenant cannot read fixed-term intent",
+      "pass": true
+    },
+    {
+      "name": "FT08 payment intent and expiry are audited",
+      "pass": true
     }
   ]
 }

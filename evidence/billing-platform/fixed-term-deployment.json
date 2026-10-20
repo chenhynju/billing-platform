@@ -1,0 +1,23 @@
+{
+  "environment": "sandbox",
+  "apiImage": "billing-platform-api:sandbox-fixed-term-v2",
+  "apiImageDigest": "sha256:2ec9c7ae68762bf855758ce7c296c917624b06acb75ea721135d8c9c203e35d4",
+  "migration": "202610200001_fixed_term",
+  "migrationStatus": "applied",
+  "databaseBackup": "server-local pre-fixed-term-v2.sql, not exported",
+  "vercelDeployment": "dpl_M6H28dGGf2tVMwfvCcQv3rfQGct2",
+  "frontend": "https://billing.purelamp.uk",
+  "backend": "https://billing-api.purelamp.uk",
+  "liveEnabled": false,
+  "disk": {
+    "usedPercent": 84,
+    "availableGb": 9.2
+  },
+  "localVerification": {
+    "apiUnit": 46,
+    "webUnit": 2,
+    "postgresHttp": 161,
+    "webRoutes": 35
+  },
+  "newFixedTermRealPayment": "pending-human-payment"
+}

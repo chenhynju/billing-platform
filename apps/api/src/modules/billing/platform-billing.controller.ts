@@ -21,7 +21,7 @@ import { BillingCheckoutDto, CouponDto, PlanConfigDto, RefundDto, UsageDto } fro
 export class PlatformBillingController {
   constructor(private readonly paypal: PayPalBillingService, private readonly billing: PlatformBillingService, private readonly stripe: StripeBillingService, private readonly prisma: PrismaService, private readonly benefits: BenefitsService, private readonly metering: MeteringService, private readonly changes: SubscriptionChangesService, private readonly revenue: RevenueService) {}
   @Get('paypal/configuration') paypalConfiguration() { return this.paypal.configuration(); }
-  @Post('paypal/checkout') paypalCheckout(@Body() dto: BillingCheckoutDto, @CurrentOrg() org: OrgContext) { if((dto.seats??1)!==1)throw new BadRequestException('PayPal固定套餐数量必须为1'); return this.paypal.checkout(org.organizationId,dto.planCode,dto.interval); }
+  @Post('paypal/checkout') paypalCheckout(@Body() dto: BillingCheckoutDto, @CurrentOrg() org: OrgContext) { if(dto.interval==='fixed_term')throw new BadRequestException('固定期限一次付款仅支持 Stripe'); if((dto.seats??1)!==1)throw new BadRequestException('PayPal固定套餐数量必须为1'); return this.paypal.checkout(org.organizationId,dto.planCode,dto.interval); }
   @Post('paypal/reconcile') paypalReconcile(@CurrentOrg() org: OrgContext) { return this.paypal.reconcile(org.organizationId); }
   @Post('paypal/cancel') paypalCancel(@CurrentOrg() org: OrgContext) { return this.paypal.cancel(org.organizationId); }
   @Post('metering/flush') flush(@CurrentOrg() org: OrgContext) { return this.metering.flush(org.organizationId); }
@@ -36,7 +36,7 @@ export class PlatformBillingController {
     const session = await this.stripe.client().billingPortal.sessions.create({ customer: row.stripeCustomerId, return_url: this.stripe.webUrl() + '/payment-return' });
     return { url: session.url };
   }
-  @Post('checkout') checkout(@Body() dto: BillingCheckoutDto, @CurrentOrg() org: OrgContext) { return this.stripe.checkout(org.organizationId, dto.planCode, dto.interval, dto.seats ?? 1); }
+  @Post('checkout') checkout(@Body() dto: BillingCheckoutDto, @CurrentOrg() org: OrgContext, @CurrentUser() user: {id:string}, @Req() req: Request) { return this.stripe.checkout(org.organizationId, dto.planCode, dto.interval, dto.seats ?? 1, {id:user.id,traceId:req.traceId}); }
   @Get('plans') plans() { return this.billing.catalog(); }
   @Get('snapshot') snapshot(@CurrentOrg() org: OrgContext) { return this.billing.snapshot(org.organizationId); }
   @Post('plans') create(@Body() dto: PlanConfigDto, @CurrentOrg() org: OrgContext, @CurrentUser() user: { id: string }, @Req() req: Request) { return this.billing.createPlan(org.organizationId, dto, { id: user.id, traceId: req.traceId }); }

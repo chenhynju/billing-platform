@@ -27,7 +27,10 @@ COPY --from=build /repo/apps/api/prisma ./apps/api/prisma
 COPY --from=build /repo/apps/api/scripts ./apps/api/scripts
 COPY --from=build /repo/apps/api/package.json ./apps/api/package.json
 COPY --from=build /repo/apps/api/tsconfig*.json ./apps/api/
-RUN mkdir -p /data/uploads && chown app:app /data/uploads
+# Source archives may be extracted under umask 077. Runtime app must still read
+# migration SQL and maintenance scripts; these directories contain source only.
+RUN chmod -R a+rX ./apps/api/prisma ./apps/api/scripts \
+ && mkdir -p /data/uploads && chown app:app /data/uploads
 USER app
 EXPOSE 3001
 # 存活探针：进程能响应即健康（就绪探针 /health/ready 供 ALB/Nginx 摘流）

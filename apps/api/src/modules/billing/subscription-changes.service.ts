@@ -23,6 +23,7 @@ export class SubscriptionChangesService {
       const plan=await tx.plan.findUnique({where:{code:dto.planCode}});
       const org=await tx.organization.findUniqueOrThrow({where:{id:orgId}});
       if(!sub?.externalId||!org.stripeCustomerId||!plan||plan.publication!=='PUBLISHED'||plan.status!=='NORMAL')throw new BadRequestException('需要有效Stripe订阅及已发布目标套餐');
+      if(plan.purchaseMode==='FIXED_TERM')throw new BadRequestException('固定期限套餐不参与周期订阅变更');
       if(sub.plan.currency!==plan.currency||sub.plan.pricingMode==='METERED'||plan.pricingMode==='METERED')throw new BadRequestException('首版变更仅支持同币种且具有固定价格的订阅');
       if(!plan.seatBased&&dto.seats!==1)throw new BadRequestException('非席位套餐的计费数量必须为1');
       const [members,projects]=await Promise.all([tx.membership.count({where:{organizationId:orgId,status:'ACTIVE'}}),tx.project.count({where:{organizationId:orgId,status:{not:'ARCHIVED'}}})]);

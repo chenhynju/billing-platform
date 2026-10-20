@@ -32,7 +32,7 @@ export class PayPalBillingService {
     if(!this.configuration().enabled)throw new ServiceUnavailableException('PayPal 与 Webhook 配置未就绪');
     const planId=this.map()[code]?.[interval];if(!planId)throw new BadRequestException('该套餐未配置 PayPal 价格');
     const plan=await this.prisma.plan.findUnique({where:{code}});if(!plan||plan.status!=='NORMAL'||plan.publication!=='PUBLISHED')throw new BadRequestException('套餐不可用');
-    if(plan.pricingMode!=='FIXED'||plan.seatBased||plan.trialDays||plan.stripeMeteredPriceId||(Array.isArray(plan.meters)&&plan.meters.length))throw new BadRequestException('PayPal首版仅支持固定订阅，不支持试用、席位或按量套餐');
+    if(plan.purchaseMode==='FIXED_TERM'||plan.pricingMode!=='FIXED'||plan.seatBased||plan.trialDays||plan.stripeMeteredPriceId||(Array.isArray(plan.meters)&&plan.meters.length))throw new BadRequestException('PayPal首版仅支持固定订阅，不支持试用、席位或按量套餐');
     if(plan.currency.toUpperCase()!==this.configuration().currency)throw new BadRequestException('PayPal币种与本地套餐不一致');
     const remote=await this.request(`/v1/billing/plans/${encodeURIComponent(planId)}`);
     const cycle=remote.billing_cycles?.find((c:any)=>c.tenure_type==='REGULAR');
@@ -82,7 +82,7 @@ export class PayPalBillingService {
       if(!code)throw new BadRequestException('PayPal 订阅套餐未映射');
       const paid=remote.status==='ACTIVE'&&Number(remote.billing_info?.last_payment?.amount?.value)>0&&Number(remote.billing_info?.outstanding_balance?.value??0)===0;
       const status=paid?'ACTIVE':remote.status==='ACTIVE'||remote.status==='SUSPENDED'?'PAST_DUE':'CANCELED';
-      const other=await tx.subscription.findFirst({where:{organizationId:orgId,provider:'stripe',status:{in:['ACTIVE','PAST_DUE']}}});
+      const other=await tx.subscription.findFirst({where:{organizationId:orgId,provider:{in:['stripe','stripe_fixed_term']},status:{in:['ACTIVE','PAST_DUE']}}});
       if(other&&paid)throw new ConflictException('Stripe 已有订阅，需人工核对跨渠道订阅');
       if(!other){
         const plan=await tx.plan.findUniqueOrThrow({where:{code:paid?code:'FREE'}});

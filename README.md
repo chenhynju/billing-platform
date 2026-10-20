@@ -72,3 +72,8 @@ pnpm --filter @teamspace/web exec next dev -p 3025
 Windows local build: set `NEXT_LOCAL_BUILD=true`, then run the Web `build` script for standard Next.js output. Docker/Linux default remains standalone. Current billing and preserved multi-tenant evidence: [delivery report](evidence/billing-platform/DELIVERY.md).
 
 本次扩展自测与修复见 [套餐权益自测记录](evidence/billing-platform/SELFTEST-20261019.md)。
+
+
+### 固定期限席位包（2026-10-20）
+
+保留月/年自动续费订阅；新增一次付清、有限天数、到期结束的席位包，不提供永久买断。后台配置、付款校验、到期、退款和多租户验收按 [FT01–FT08设计](docs/FIXED-TERM-SEATS-DESIGN.md)执行；真实渠道与本地替身验收分别记录。

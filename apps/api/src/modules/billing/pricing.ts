@@ -6,6 +6,11 @@ export function metersOf(plan: any): MeterConfig[] {
 }
 export function validatePricing(dto: any, publishing = false) {
   if(dto.trialDays!==undefined&&(!Number.isInteger(dto.trialDays)||dto.trialDays<0||dto.trialDays>30)||dto.seatBased!==undefined&&typeof dto.seatBased!=='boolean'||dto.pricingMode!==undefined&&!['FIXED','MIXED','METERED'].includes(dto.pricingMode)||dto.meters===null)throw new BadRequestException('计费配置类型或范围无效');
+  const purchase=dto.purchaseMode??'RECURRING';
+  if(!['RECURRING','FIXED_TERM'].includes(purchase)||dto.termDays!==undefined&&(!Number.isInteger(dto.termDays)||dto.termDays<1||dto.termDays>1095)||dto.termMinor!==undefined&&(!Number.isInteger(dto.termMinor)||dto.termMinor<0||dto.termMinor>100000000))throw new BadRequestException('购买方式或固定期限无效，不支持永久买断');
+  if(purchase==='FIXED_TERM'){
+    if((dto.pricingMode??'FIXED')!=='FIXED'||dto.trialDays||dto.stripeMonthlyPriceId||dto.stripeYearlyPriceId||dto.stripeMeteredPriceId||dto.meters?.length||!Number.isInteger(dto.termDays)||!Number.isInteger(dto.termMinor)||dto.termMinor<1||(publishing&&!dto.stripeTermPriceId))throw new BadRequestException('固定期限须配置正数天数、一次性价格，不能混用周期价格、试用或按量');
+  }else if(dto.stripeTermPriceId)throw new BadRequestException('周期订阅不能配置固定期限Price');
   const mode = dto.pricingMode ?? 'FIXED';
   const meters = dto.meters ?? [];
   if (!Array.isArray(meters) || meters.length > 8) throw new BadRequestException('最多配置8个计费维度');

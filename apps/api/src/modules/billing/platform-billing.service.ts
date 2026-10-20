@@ -51,7 +51,7 @@ export class PlatformBillingService {
       if (before.publication !== 'DRAFT') throw new ConflictException('只有未发布草稿可以编辑；调价请创建新版本');
       if (before.code !== dto.code) throw new ConflictException('版本编码创建后不能更改');
       const { monthlyMinor, yearlyMinor, benefits: _benefits, ...rest } = dto;
-      const updated = await tx.plan.update({ where: { id }, data: { ...rest, meters: json(dto.meters ?? []), benefits, revision: { increment: 1 }, features: json(dto.features), priceMonthly: new Prisma.Decimal(monthlyMinor).div(100), priceYearly: new Prisma.Decimal(yearlyMinor).div(100), stripeMonthlyPriceId: dto.stripeMonthlyPriceId ?? null, stripeYearlyPriceId: dto.stripeYearlyPriceId ?? null, stripeMeteredPriceId: dto.stripeMeteredPriceId ?? null, meterEventName: dto.meterEventName ?? null } });
+      const updated = await tx.plan.update({ where: { id }, data: { ...rest, meters: json(dto.meters ?? []), benefits, revision: { increment: 1 }, features: json(dto.features), priceMonthly: new Prisma.Decimal(monthlyMinor).div(100), priceYearly: new Prisma.Decimal(yearlyMinor).div(100), stripeTermPriceId: dto.stripeTermPriceId ?? null, stripeMonthlyPriceId: dto.stripeMonthlyPriceId ?? null, stripeYearlyPriceId: dto.stripeYearlyPriceId ?? null, stripeMeteredPriceId: dto.stripeMeteredPriceId ?? null, meterEventName: dto.meterEventName ?? null } });
       await this.audit(tx, orgId, actor, 'billing:plan_edit', id, before, updated);
       return updated;
     }));
@@ -72,7 +72,12 @@ export class PlatformBillingService {
     const plan = await this.prisma.plan.findUniqueOrThrow({ where: { id } });
     if (plan.publication !== 'DRAFT') throw new ConflictException('只有草稿可以发布；调价请创建新版本');
     const stripe = this.stripe.client();
-    if (plan.pricingMode !== 'METERED' && !plan.stripeMonthlyPriceId && !plan.stripeYearlyPriceId) throw new BadRequestException('至少配置一个订阅价格');
+    if (plan.purchaseMode !== 'FIXED_TERM' && plan.pricingMode !== 'METERED' && !plan.stripeMonthlyPriceId && !plan.stripeYearlyPriceId) throw new BadRequestException('至少配置一个订阅价格');
+    if(plan.purchaseMode==='FIXED_TERM'){
+      validatePricing(plan,true);
+      const price=await stripe.prices.retrieve(plan.stripeTermPriceId!);
+      if(!price.active||price.recurring||price.billing_scheme!=='per_unit'||price.currency!==plan.currency||price.unit_amount!==plan.termMinor||price.custom_unit_amount||price.transform_quantity)throw new BadRequestException('Stripe 一次性价格与套餐金额、币种不一致');
+    }
     for (const [priceId, amount, interval] of [[plan.stripeMonthlyPriceId, plan.priceMonthly, 'month'], [plan.stripeYearlyPriceId, plan.priceYearly, 'year']] as const) {
       if (!priceId) continue;
       const price = await stripe.prices.retrieve(priceId);

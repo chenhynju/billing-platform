@@ -1,3 +1,4 @@
+import { FixedTermBillingService } from './fixed-term.service';
 import { metersOf } from './pricing';
 import { CheckoutCoordinator } from './checkout-coordinator.service';
 import { BadRequestException, ConflictException, Injectable, ServiceUnavailableException } from '@nestjs/common';
@@ -27,10 +28,15 @@ export class StripeBillingService {
     catch { throw new ServiceUnavailableException('STRIPE_PRICE_MAP 配置无效'); }
   }
 
-  async checkout(orgId: string, planCode: string, interval: 'monthly' | 'yearly', seats = 1) {
+  async checkout(orgId: string, planCode: string, interval: 'monthly' | 'yearly' | 'fixed_term', seats = 1, actor?: {id:string;traceId:string}) {
     if (!this.configuration().enabled) throw new ServiceUnavailableException('Stripe 收款与 Webhook 配置未就绪');
     const plan = await this.prisma.plan.findUnique({ where: { code: planCode } });
     if (!plan || plan.status !== 'NORMAL' || plan.publication !== 'PUBLISHED') throw new BadRequestException('仅已发布套餐可以订阅');
+    if (plan.purchaseMode === 'FIXED_TERM') {
+      if (interval !== 'fixed_term') throw new BadRequestException('固定期限套餐必须使用一次付款');
+      return new FixedTermBillingService(this.prisma, this.checkouts).checkout(orgId, plan, seats, this.client(), this.webUrl(), actor);
+    }
+    if (interval === 'fixed_term') throw new BadRequestException('周期套餐不能使用一次付款');
     const price = interval === 'yearly' ? plan.stripeYearlyPriceId : plan.stripeMonthlyPriceId;
     if (!price && !(plan.pricingMode === 'METERED' && interval === 'monthly')) throw new BadRequestException({ code: 'STRIPE_PRICE_UNAVAILABLE', message: '该套餐尚未配置 Stripe 价格' });
     const stripe = this.client();
@@ -64,7 +70,7 @@ export class StripeBillingService {
 
   async handle(event: Stripe.Event) {
     if (event.livemode !== (this.configuration().mode === 'live')) throw new BadRequestException('Stripe 环境不匹配');
-    const supported = ['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'customer.subscription.trial_will_end', 'invoice.paid', 'invoice.payment_failed', 'checkout.session.completed', 'invoice.updated', 'invoice.voided', 'invoice.marked_uncollectible', 'refund.created', 'refund.updated', 'refund.failed', 'charge.refunded'];
+    const supported = ['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'customer.subscription.trial_will_end', 'invoice.paid', 'invoice.payment_failed', 'checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed', 'checkout.session.expired', 'invoice.updated', 'invoice.voided', 'invoice.marked_uncollectible', 'refund.created', 'refund.updated', 'refund.failed', 'charge.refunded'];
     if (!supported.includes(event.type)) return { received: true, ignored: true };
     const obj = event.data.object as unknown as { customer?: string | { id: string } };
     let customerId = typeof obj.customer === 'string' ? obj.customer : obj.customer?.id;
@@ -94,6 +100,14 @@ export class StripeBillingService {
       if (subscriptions.has_more) throw new ConflictException('订阅过多，需人工核对');
       const candidates = subscriptions.data.filter(s => ['active', 'trialing', 'past_due', 'unpaid', 'paused'].includes(s.status));
       if (candidates.length > 1) throw new ConflictException({ code: 'MULTIPLE_SUBSCRIPTIONS', message: '发现多个订阅，需人工核对' });
+      const fixed = await new FixedTermBillingService(this.prisma, this.checkouts).sync(tx, orgId, customerId, this.client(), event);
+      if (fixed) {
+        if (candidates.length) throw new ConflictException('固定期限与周期订阅冲突，需人工核对');
+        await this.syncInvoices(tx, orgId, customerId);
+        if (event) await tx.billingEvent.create({data:{organizationId:orgId,provider:'stripe',eventId:event.id,type:event.type,payload:{subscriptionId:fixed.externalId,status:'ACTIVE',planCode:fixed.plan.code},processed:true}});
+        await this.audit.record(tx,{organizationId:orgId,actorId:null,title:'固定期限付款对账',mandatory:true,businessType:BusinessType.UPDATE,action:'billing:fixed_term_sync',resourceType:'Subscription',resourceId:fixed.id,after:{status:'ACTIVE',planCode:fixed.plan.code,endsAt:fixed.currentPeriodEnd},traceId:event?.id??'billing:reconcile'});
+        return {received:true,status:'ACTIVE',planCode:fixed.plan.code};
+      }
       let resetUsage = false;
       const current = candidates[0] ?? subscriptions.data.sort((a,b) => b.created-a.created)[0];
       let plan = await tx.plan.findUniqueOrThrow({ where: { code: 'FREE' } });

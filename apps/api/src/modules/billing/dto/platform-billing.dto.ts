@@ -1,6 +1,10 @@
 import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsObject, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 export class PlanConfigDto {
+  @IsOptional() @IsIn(['RECURRING','FIXED_TERM']) purchaseMode?: string;
+  @IsOptional() @IsInt() @Min(1) @Max(1095) termDays?: number;
+  @IsOptional() @IsInt() @Min(0) @Max(100000000) termMinor?: number;
+  @IsOptional() @IsString() @Matches(/^price_\w+$/) stripeTermPriceId?: string;
   @IsOptional() @IsInt() @Min(0) @Max(30) trialDays?: number;
   @IsOptional() @IsBoolean() seatBased?: boolean;
   @IsOptional() @IsIn(['FIXED','MIXED','METERED']) pricingMode?: string;
@@ -52,7 +56,7 @@ export class CouponDto {
 export class BillingCheckoutDto {
   @IsOptional() @IsInt() @Min(1) @Max(1000000) seats?: number;
   @IsString() planCode: string;
-  @IsIn(['monthly', 'yearly']) interval: 'monthly' | 'yearly';
+  @IsIn(['monthly', 'yearly', 'fixed_term']) interval: 'monthly' | 'yearly' | 'fixed_term';
 }
 
 export class ChangePreviewDto {

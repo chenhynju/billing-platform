@@ -1,0 +1,29 @@
+{
+  "status": "pending-human-payment",
+  "basis": "real Stripe Test API and deployed public HTTP, creation verified; payment and webhook fulfillment not yet tested",
+  "orgId": "cmvgr1k2r000712lf7wr4thgk",
+  "planCode": "SANDBOX_TERM_30D",
+  "termDays": 30,
+  "purchasedSeats": 3,
+  "amountMinor": 300,
+  "currency": "usd",
+  "sessionId": "cs_test_a1qg2mwIZaSHwNahLz24zAx5rqNWRnYdzrVX49oSrxwmZcBcWqO1WTGcKj",
+  "checks": [
+    {
+      "name": "real one-time Stripe Price validated and published",
+      "pass": true
+    },
+    {
+      "name": "real hosted checkout is payment mode without a subscription",
+      "pass": true
+    },
+    {
+      "name": "checkout replay reuses the same provider session",
+      "pass": true
+    },
+    {
+      "name": "unpaid checkout has not granted fixed-term seats",
+      "pass": true
+    }
+  ]
+}

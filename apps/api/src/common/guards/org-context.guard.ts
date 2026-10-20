@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   BadRequestException,
 } from '@nestjs/common';
+import { expireFixedTerms } from '../../modules/billing/fixed-term-expiry';
 import { PrismaService } from '../../prisma/prisma.service';
 import { MemberStatus, CommonStatus } from '@prisma/client';
 import type { OrgContext } from '../decorators/current-org.decorator';
@@ -58,6 +59,8 @@ export class OrgContextGuard implements CanActivate {
         message: '成员状态无效（已暂停或移除）',
       });
     }
+
+    await this.prisma.withOrg(orgId, tx => expireFixedTerms(tx, orgId, request.traceId ?? 'billing:request'));
 
     const roleIds: string[] = [];
     const roleKeys: string[] = [];

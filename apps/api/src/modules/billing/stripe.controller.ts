@@ -14,7 +14,7 @@ import { StripeBillingService } from './stripe.service';
 class CheckoutDto {
   @IsOptional() @IsInt() @Min(1) @Max(1000000) seats?: number;
   @IsString() planCode: string;
-  @IsIn(['monthly', 'yearly']) interval: 'monthly' | 'yearly';
+  @IsIn(['monthly', 'yearly', 'fixed_term']) interval: 'monthly' | 'yearly' | 'fixed_term';
 }
 
 @Controller('billing/stripe')
@@ -29,8 +29,8 @@ export class StripeController {
   @Post('checkout')
   @UseGuards(OrgContextGuard, PermissionsGuard)
   @RequirePermissions('billing:change')
-  checkout(@Body() dto: CheckoutDto, @CurrentOrg() org: OrgContext) {
-    return this.billing.checkout(org.organizationId, dto.planCode, dto.interval, dto.seats ?? 1);
+  checkout(@Body() dto: CheckoutDto, @CurrentOrg() org: OrgContext, @Req() req: Request) {
+    return this.billing.checkout(org.organizationId, dto.planCode, dto.interval, dto.seats ?? 1, {id:(req as any).user.id,traceId:req.traceId});
   }
 
   @Post('portal')

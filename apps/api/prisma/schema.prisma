@@ -437,6 +437,10 @@ model FileShare {
 // ==================== 套餐 / 权益 / 计费 ====================
 
 model Plan {
+  purchaseMode String @default("RECURRING") @map("purchase_mode")
+  termDays Int @default(30) @map("term_days")
+  termMinor Int @default(0) @map("term_minor")
+  stripeTermPriceId String? @unique @map("stripe_term_price_id")
   trialDays Int @default(0) @map("trial_days")
   seatBased Boolean @default(false) @map("seat_based")
   pricingMode String @default("FIXED") @map("pricing_mode")
@@ -513,6 +517,7 @@ model Subscription {
 
   provider String @default("sandbox")
   externalId String? @unique @map("external_id")
+  @@index([provider, status, currentPeriodEnd], map: "bill_subscription_expiry")
   @@map("bill_subscription")
 }
 
