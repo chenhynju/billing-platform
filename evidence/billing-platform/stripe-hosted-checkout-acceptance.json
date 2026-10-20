@@ -1,0 +1,60 @@
+{
+  "status": "passed",
+  "basis": "user-completed hosted Stripe Test Checkout; real public webhooks, no manual reconciliation",
+  "sessionId": "cs_test_b1KVCHxk4ACphV3nfvgDkXDrtO2BqzPnceyOswyMeQU8DNKadwhUYpp3Xh",
+  "subscriptionId": "sub_1USQyOEQmZqkfz2enbaFsqxQ",
+  "invoiceId": "in_1USQyMEQmZqkfz2edUdbuY8v",
+  "orgId": "cmvfmu03a000e7dhwf6a0nvrj",
+  "currency": "usd",
+  "paidMinor": 2900,
+  "planCode": "SANDBOX_FIXED",
+  "entitlement": {
+    "seats": 5,
+    "credits": 100000,
+    "maxProjects": 20,
+    "storageGb": 10
+  },
+  "events": [
+    {
+      "eventId": "evt_1USQyPEQmZqkfz2eUcQTT7It",
+      "type": "invoice.paid",
+      "processed": true
+    },
+    {
+      "eventId": "evt_1USQyPEQmZqkfz2efRJhesSh",
+      "type": "customer.subscription.created",
+      "processed": true
+    },
+    {
+      "eventId": "evt_1USQyPEQmZqkfz2eERHwqxv7",
+      "type": "checkout.session.completed",
+      "processed": true
+    }
+  ],
+  "checks": [
+    {
+      "name": "Hosted Checkout completed and paid",
+      "pass": true
+    },
+    {
+      "name": "Real Stripe Test invoice paid USD 29",
+      "pass": true
+    },
+    {
+      "name": "Local subscription ACTIVE for the same provider subscription",
+      "pass": true
+    },
+    {
+      "name": "Paid plan and limits synchronized from verified provider state",
+      "pass": true
+    },
+    {
+      "name": "Real checkout and invoice webhooks processed",
+      "pass": true
+    },
+    {
+      "name": "Local invoice reflects paid amount",
+      "pass": true
+    }
+  ]
+}

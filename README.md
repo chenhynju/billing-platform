@@ -27,7 +27,7 @@
 
 ## 线上沙箱与生产启用
 
-[线上部署及实测边界](evidence/billing-platform/ONLINE-SANDBOX-20261020.md) · [Stripe与PayPal生产启用手册](docs/PAYMENTS-PRODUCTION-RUNBOOK.md)。当前使用测试支付，DNS/HTTPS、Stripe真实公网回调及PayPal买家付款闭环已通过；Stripe托管Checkout最后一步仍待买家测试操作。
+[线上部署及实测边界](evidence/billing-platform/ONLINE-SANDBOX-20261020.md) · [Stripe与PayPal生产启用手册](docs/PAYMENTS-PRODUCTION-RUNBOOK.md)。当前使用测试支付；DNS/HTTPS、Stripe托管Checkout和PayPal买家付款的真实公网回调及权益同步闭环均已通过。生产扣款仍保持关闭。
 
 ## 本地开发
 

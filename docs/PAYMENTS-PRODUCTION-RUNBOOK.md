@@ -78,3 +78,5 @@ Stripe继续验证Test Clock试用/续费失败/补缴，立即升级差额未�
 PayPal在Developer Dashboard → Testing Tools → Sandbox Accounts选择Personal账号，在⋮ → View/Edit Account查看测试登录信息，再登录本项目PayPal沙箱授权链接批准；该步骤已由用户完成，并已核验USD29测试付款和真实回调。
 
 Stripe无需买家测试账户。使用浏览器“purelamp 沙盒”标签中的本项目Checkout，选择银行卡而非Link快捷登录，输入4242 4242 4242 4242、12/34等未来有效期和任意三位CVC，确认页面处于测试模式、金额USD29/月后提交。测试不发生真实资金移动。完成页面返回后仍须核实渠道会话paid/complete、真实Webhook和本地订阅权益；不能只看返回页。参考[Stripe官方测试卡](https://docs.stripe.com/testing)。
+
+当前验收更新：用户已完成Stripe托管测试付款，渠道complete/paid、USD29已付发票、真实invoice.paid与checkout.session.completed回调、本地ACTIVE和配额同步六项核验通过。PayPal也已完成真实Sandbox买家付款和回调闭环。当前两种渠道仍为测试模式，生产扣款开关未开启；正式上线按本手册使用独立Live对象和环境，不复用沙箱客户、订单或凭据。

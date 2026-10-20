@@ -54,3 +54,5 @@
 ## DNS及支付闭环更新
 
 用户保存DNS后，Caddy通过有效证书校验签发API证书；Vercel检测CNAME正确，补办前端证书后登录页HTTPS200。公网API ready正常，正式前端Origin预检204。Stripe真实公网事件验签入库；PayPal Sandbox已批准且付款USD29，本地ACTIVE及两个真实已处理回调已核实。旧首次Vercel部署已按用户明确授权删除。用户授权的两封注册邮件已被Resend接受，投递与点击尚待确认；Stripe原托管Checkout仍open/unpaid。
+
+最终付款核验：Stripe托管Checkout已complete/paid，USD29发票、三个真实已处理回调、本地ACTIVE与套餐配额均通过，无需主动对账修复；与此前PayPal付款核验一起完成双渠道沙箱固定订阅付款闭环。两个已授权邮件账号中一人完成验证链接，均为普通用户。详见stripe-hosted-checkout-acceptance.json及线上验收记录。生产扣款开关保持false。

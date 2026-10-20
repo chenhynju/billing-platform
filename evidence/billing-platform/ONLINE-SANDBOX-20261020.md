@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-前端已部署Vercel，后端/数据库/Redis已部署腾讯云独立目录。DNS和两端HTTPS已通过，Stripe真实公网验签回调已通过，PayPal已由买家完成批准和USD29测试付款并通过真实回调同步。剩余：Stripe托管Checkout页面尚为open/unpaid；邮件已按授权向两个收件地址发送，投递和验证链接点击待收件方确认。
+前端已部署Vercel，后端/数据库/Redis已部署腾讯云独立目录。DNS和两端HTTPS已通过，Stripe真实公网验签回调已通过，PayPal已由买家完成批准和USD29测试付款并通过真实回调同步。Stripe托管Checkout现已由用户完成，complete/paid、发票支付、真实回调及权益同步六项均通过。邮件已按授权发送，两个普通测试账号中已有一个完成真实验证链接。两种支付的沙箱固定订阅付款闭环均已通过，生产扣款仍关闭。
 
 ## 已通过
 
@@ -22,11 +22,15 @@
 - 用户明确授权后，旧部署dpl_BGiEe4Dkkzdcupvh4zNgG1f8C2gB已删除；当前干净发布保持接管域名。
 - 用户明确提供两个收件地址后，通过公网注册接口发送验证邮件，两封均由Resend接受。读取Resend投递元数据返回401，因此不能声称邮件已送达/链接已验证；具体收件地址和临时账号凭据仅留在私密忽略目录。
 
-## 仍待完成
+## Stripe托管付款最终核验
 
-1. Stripe托管Checkout：当前原会话open/unpaid，需在“purelamp 沙盒”标签选择银行卡，输入官方测试卡4242 4242 4242 4242、未来有效期及三位CVC完成USD29/月测试订阅，再核对checkout.session.completed、invoice.paid和本地权益。该会话与已经通过API/Test Clock验证的客户分开，避免重复订阅。
-2. 收件方确认两封Resend验证邮件的投递与链接点击结果。
-3. 线上浏览器组织切换、角色及资源授权的完整回归仍需留证；本轮公网HTTP和既有本地128项不能代替全部线上浏览器验收。
+[6项完整结果](stripe-hosted-checkout-acceptance.json)：Checkout complete/paid，发票USD2900 cents已支付，invoice.paid、customer.subscription.created、checkout.session.completed三个真实事件均processed。本地订阅ACTIVE，套餐SANDBOX_FIXED，5席位、100000 credits、20项目、10GB存储。核验未主动对账修复，状态由真实Webhook自动同步。
+
+## 剩余验收边界
+
+- 邮件：两个用户授权的普通测试账号中已有一个emailVerifiedAt，且均未获平台管理员权限；另一封仍待收件方确认。已验证账号证明实际发送、收件和验证链接的闭环，未验证账号不能认定投递成功。
+- 线上浏览器组织切换、角色及资源授权的完整回归仍需留证；本轮公网HTTP和既有本地128项不能代替全部线上浏览器验收。
+- PayPal当前只支持固定订阅，不宣称与Stripe高级按量、试用、差额、退款及财务工作台能力等同。生产密钥和真实收款尚未启用，按生产操作手册另行发布。
 
 ## 操作入口
 
