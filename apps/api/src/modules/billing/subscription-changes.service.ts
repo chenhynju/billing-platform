@@ -87,10 +87,21 @@ export class SubscriptionChangesService {
       }else{
         if(base(current)!==p.base||current.pending_update)throw new ConflictException('订阅状态已改变，需要重新预览');
         let schedule;
-        if(current.schedule){schedule=await client.subscriptionSchedules.retrieve(typeof current.schedule==='string'?current.schedule:current.schedule.id);if(schedule.metadata.billingOperationId!==id)throw new ConflictException('已有其他Schedule，不覆盖');}
-        else schedule=await client.subscriptionSchedules.create({from_subscription:current.id,metadata:{billingOperationId:id,organizationId:orgId}},{idempotencyKey:`change:${id}:schedule`});
+        const createSchedule=()=>client.subscriptionSchedules.create({from_subscription:current.id},{idempotencyKey:`change:${id}:schedule:v2`});
+        if(current.schedule){
+          schedule=await client.subscriptionSchedules.retrieve(typeof current.schedule==='string'?current.schedule:current.schedule.id);
+          const owned=schedule.metadata.billingOperationId===id&&schedule.metadata.organizationId===orgId;
+          if(!owned){
+            if(schedule.metadata.billingOperationId||schedule.metadata.organizationId)throw new ConflictException('已有其他Schedule，不覆盖');
+            // A lost create response must be proven by the original idempotent request.
+            if(op.externalId!==schedule.id&&(op.status!=='UNKNOWN'||(await createSchedule()).id!==schedule.id))throw new ConflictException('无法确认Schedule归属，不覆盖');
+          }
+        }else schedule=await createSchedule();
+        const saved=await this.prisma.withOrg(orgId,tx=>tx.billingOperation.updateMany({where:{id,organizationId:orgId,leaseToken:token},data:{externalId:schedule.id}}));
+        if(saved.count!==1)throw new ConflictException('变更处理租约已失效');
+        await client.subscriptionSchedules.update(schedule.id,{metadata:{billingOperationId:id,organizationId:orgId}},{idempotencyKey:`change:${id}:owner`});
         const target=[{price:p.price,quantity:p.quantity},...p.targetMeters.map((m:any)=>({price:m.priceId}))];
-        await client.subscriptionSchedules.update(schedule.id,{end_behavior:'release',phases:[{items:p.currentItems,start_date:p.periodStart,end_date:p.periodEnd,proration_behavior:'none'},{items:target,start_date:p.periodEnd,proration_behavior:'none'}]},{idempotencyKey:`change:${id}:phases`});
+        await client.subscriptionSchedules.update(schedule.id,{end_behavior:'release',phases:[{items:p.currentItems,start_date:p.periodStart,end_date:p.periodEnd,proration_behavior:'none'},{items:target,start_date:p.periodEnd,duration:{interval:p.dto.interval==='yearly'?'year':'month',interval_count:1},proration_behavior:'none'}]},{idempotencyKey:`change:${id}:phases:v2`});
         result={state:'SCHEDULED',scheduleId:schedule.id,effectiveAt:p.periodEnd};
       }
       await this.prisma.withOrg(orgId,tx=>tx.billingOperation.updateMany({where:{id,organizationId:orgId,leaseToken:token},data:{status,result:json(result),externalId:result.scheduleId??result.subscriptionId,leaseToken:null,leaseUntil:null,error:null}}));

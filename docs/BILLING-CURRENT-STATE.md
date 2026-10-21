@@ -2,6 +2,8 @@
 
 # 当前项目状况（2026-10-19）
 
+> 以下2026-10-19/20内容为历史基线。最新2026-10-21：独立Vercel/腾讯云沙箱已部署，Stripe Test及PayPal Sandbox人工付款、固定期限席位和真实用量账单已通过；恢复worker仅对白名单组织启用。高级订阅/优惠码17项及隔离备份恢复15项实测通过，API单测49项、隔离数据库/HTTP182项通过。详情见[最新验收报告](ADVANCED-ACCEPTANCE-AND-RESTORE.md)。Live、银行打款、异地定时加密备份、邮件/短信运维告警仍未完成；磁盘92%需扩容。
+
 独立工程：`D:\appspace\billandcharge`；GitHub `chenhynju/billing-platform`，开发分支 `codex/plan-entitlements`。本报告基线提交 `62f88e8`。TeamSpace 原工程未修改。
 
 ## 已实现与证据

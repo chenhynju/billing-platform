@@ -1,0 +1,126 @@
+{
+  "status": "passed",
+  "startedAt": "20261021T141257Z",
+  "scope": "billing-platform only",
+  "checks": [
+    {
+      "name": "consistent exported snapshot dumped without stopping API",
+      "pass": true
+    },
+    {
+      "name": "authorized uploaded canary is present with expected bytes",
+      "pass": true
+    },
+    {
+      "name": "archive database checksum matches before restore",
+      "pass": true
+    },
+    {
+      "name": "every application table count and row digest matches the snapshot",
+      "pass": true
+    },
+    {
+      "name": "RLS enabled/forced flags and policy counts preserved",
+      "pass": true
+    },
+    {
+      "name": "all restored upload checksums match including the API canary",
+      "pass": true
+    },
+    {
+      "name": "restored app role cannot bypass RLS",
+      "pass": true
+    },
+    {
+      "name": "unscoped restored financial data is denied",
+      "pass": true
+    },
+    {
+      "name": "restored tenant can read its invoices and no foreign invoices",
+      "pass": true
+    },
+    {
+      "name": "drill has no network or published ports",
+      "pass": true
+    },
+    {
+      "name": "restored full API starts with isolated database and Redis",
+      "pass": true
+    },
+    {
+      "name": "restored login and authorized file download succeed through actual API",
+      "pass": true
+    },
+    {
+      "name": "restored API denies foreign-organization file access",
+      "pass": true
+    },
+    {
+      "name": "original API and database remain running",
+      "pass": true
+    },
+    {
+      "name": "original API remains ready with database and Redis",
+      "pass": true
+    }
+  ],
+  "tableCount": 45,
+  "rowCounts": {
+    "prj_file": 1,
+    "prj_task": 0,
+    "sys_dept": 12,
+    "sys_menu": 69,
+    "sys_post": 0,
+    "sys_role": 70,
+    "sys_user": 3,
+    "bill_plan": 7,
+    "im_message": 0,
+    "sys_config": 0,
+    "sys_notice": 5,
+    "sys_outbox": 0,
+    "bill_coupon": 2,
+    "prj_project": 1,
+    "bill_invoice": 12,
+    "sys_oper_log": 217,
+    "org_workspace": 3,
+    "sys_dict_data": 0,
+    "sys_dict_type": 0,
+    "sys_login_log": 36,
+    "sys_role_dept": 0,
+    "sys_role_menu": 2464,
+    "bill_operation": 134,
+    "org_invitation": 0,
+    "org_membership": 13,
+    "prj_file_share": 0,
+    "sys_user_oauth": 0,
+    "im_conversation": 0,
+    "sys_notice_read": 0,
+    "bill_entitlement": 13,
+    "org_group_member": 0,
+    "org_organization": 13,
+    "bill_subscription": 18,
+    "_prisma_migrations": 5,
+    "bill_benefit_usage": 0,
+    "bill_billing_event": 51,
+    "org_resource_grant": 0,
+    "org_membership_post": 0,
+    "org_membership_role": 13,
+    "im_message_attachment": 0,
+    "im_conversation_member": 0,
+    "bill_benefit_definition": 0,
+    "org_collaboration_group": 0,
+    "sys_password_reset_token": 0,
+    "sys_email_verification_token": 2
+  },
+  "uploadCount": 1,
+  "canaryFileId": "cmvhz0cua002w433wzi62myi4",
+  "archiveSha256": "8c003ce8500b3ff2fd8241f8bb006c85d40c24a53882fb788e058b1421e7fe24",
+  "archiveBytes": 70769,
+  "backupDirectory": "/opt/billandcharge/backups/restore-drill-20261021T141257Z",
+  "restoreContainer": "billing-restore-drill-20261021t141257z",
+  "network": "none",
+  "memoryLimitBytes": 268435456,
+  "apiStopped": false,
+  "isolatedContainerStoppedAndRemoved": true,
+  "finishedAt": "2026-10-21T14:13:29.145092+00:00"
+}

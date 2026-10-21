@@ -1,0 +1,90 @@
+{
+  "status": "passed",
+  "missing": [],
+  "basis": "real Stripe Test API, deployed platform endpoints and provider-driven projections; independent Test Clocks, no Live funds",
+  "verifiedAt": "2026-10-21T14:12:57.427Z",
+  "checks": [
+    {
+      "name": "trialing grants configured seats before payment",
+      "pass": true
+    },
+    {
+      "name": "concurrent real redemption cap permits only one subscription",
+      "pass": true
+    },
+    {
+      "name": "real first invoice receives 25 percent discount",
+      "pass": true
+    },
+    {
+      "name": "once-only coupon does not discount the next invoice",
+      "pass": true
+    },
+    {
+      "name": "backup canary is uploaded and downloaded through authorized API",
+      "pass": true
+    },
+    {
+      "name": "trial expiry charges the configured two-seat price",
+      "pass": true
+    },
+    {
+      "name": "trial expiry real callback synchronizes invoice and active rights",
+      "pass": true
+    },
+    {
+      "name": "declined proration remains pending without premature upgrade",
+      "pass": true
+    },
+    {
+      "name": "expired real promotion cannot create a paid subscription",
+      "pass": true
+    },
+    {
+      "name": "test card settles exactly the previewed proration",
+      "pass": true
+    },
+    {
+      "name": "paid proration activates target tier and three seats",
+      "pass": true
+    },
+    {
+      "name": "real discounted payment is synchronized and losing customer has no paid rights",
+      "pass": true
+    },
+    {
+      "name": "promotion redemption count is synchronized locally",
+      "pass": true
+    },
+    {
+      "name": "scheduled preserves current seats until period end",
+      "pass": true
+    },
+    {
+      "name": "cancelled schedule is reconciled without reducing seats",
+      "pass": true
+    },
+    {
+      "name": "scheduledAgain preserves current seats until period end",
+      "pass": true
+    },
+    {
+      "name": "scheduled downgrade actually applies and bills two seats",
+      "pass": true
+    }
+  ],
+  "trialInvoiceId": "in_1USwmEEQmZqkfz2eEDBOvj30",
+  "prorationInvoiceId": "in_1USwnOEQmZqkfz2eRwk8RdSV",
+  "previewMinor": 700,
+  "downgradeInvoiceId": "in_1UT0FFEQmZqkfz2eUM5eafdj",
+  "couponInvoiceId": "in_1USwmEEQmZqkfz2ePDW7Lajn",
+  "promotionId": "promo_1USwgvEQmZqkfz2eaJnJ0yMb",
+  "organizations": [
+    "cmvhysyc1009h3hz11ffwlp7i",
+    "cmvhysyfh00a33hz1wzhfqv0v",
+    "cmvhysyh100ap3hz1juwrin6w",
+    "cmvhysyik00bb3hz1si0azw9v",
+    "cmvhysyk600bx3hz1ifhcv65y",
+    "cmvhysyly00cj3hz1je4zq4zh"
+  ]
+}

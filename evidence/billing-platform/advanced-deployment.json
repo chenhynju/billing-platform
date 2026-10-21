@@ -1,0 +1,39 @@
+{
+  "environment": "Stripe Test / deployed sandbox",
+  "verifiedAtUtc": "2026-10-21T14:28:48.5862534Z",
+  "apiImage": "billing-platform-api:sandbox-advanced-v4",
+  "apiImageDigest": "sha256:19b7d9cc9ab17e50bb9e77d1e52e0c1c877360577a3845f772fd8bfbc2dde22d",
+  "baseImageDigest": "sha256:eec939ae107fcde767772cadd72e263ee82cadff33f7432c68b5acde662782fc",
+  "patchFile": "apps/api/dist/modules/billing/subscription-changes.service.js",
+  "patchSha256": "a111207414c75fb34370cadf33f266162c46e1e91f10ebc5d92269b131953320",
+  "migration": "none",
+  "frontendChanged": false,
+  "liveEnabled": false,
+  "meteringOrganizations": [
+    "cmvhxy1cb0005ndolqw6vuzeu"
+  ],
+  "recoveryOrganizations": [
+    "cmvhxy1cb0005ndolqw6vuzeu",
+    "cmvhysyc1009h3hz11ffwlp7i",
+    "cmvhysyfh00a33hz1wzhfqv0v",
+    "cmvhysyh100ap3hz1juwrin6w",
+    "cmvhysyik00bb3hz1si0azw9v",
+    "cmvhysyk600bx3hz1ifhcv65y"
+  ],
+  "health": "ready: database up, redis up",
+  "verification": {
+    "restoreTables": 45,
+    "scheduleRegression": 3,
+    "apiOriginalUnit": 46,
+    "isolatedPostgresHttp": 182,
+    "restore": 15,
+    "stripeTest": 17
+  },
+  "disk": {
+    "usedPercent": 92,
+    "availableGb": 4.7
+  },
+  "backupDirectoryMode": "0700",
+  "backupArchiveMode": "0600",
+  "isolatedDrillContainersRemaining": 0
+}
