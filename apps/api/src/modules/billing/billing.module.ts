@@ -1,3 +1,4 @@
+import { BillingRecoveryService } from './billing-recovery.service';
 import { Module } from '@nestjs/common';
 import { BillingController } from './billing.controller';
 import { AuditModule } from '../audit/audit.module';
@@ -16,5 +17,5 @@ import { PayPalController } from './paypal.controller';
 import { PayPalBillingService } from './paypal.service';
 import { BenefitsService } from './benefits.service';
 
-@Module({ imports: [AuditModule, RealtimeModule], controllers: [BillingController, StripeController, PayPalController, PlatformBillingController], providers: [PayPalBillingService, WebhookIngestService, BillingLifecycleService, StripeBillingService, CheckoutCoordinator, PlatformBillingService, BenefitsService, MeteringService, SubscriptionChangesService, RevenueService], exports: [BenefitsService, MeteringService] })
+@Module({ imports: [AuditModule, RealtimeModule], controllers: [BillingController, StripeController, PayPalController, PlatformBillingController], providers: [BillingRecoveryService, PayPalBillingService, WebhookIngestService, BillingLifecycleService, StripeBillingService, CheckoutCoordinator, PlatformBillingService, BenefitsService, MeteringService, SubscriptionChangesService, RevenueService], exports: [BenefitsService, MeteringService] })
 export class BillingModule {}

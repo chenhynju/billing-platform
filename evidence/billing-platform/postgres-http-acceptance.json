@@ -645,6 +645,90 @@
     {
       "name": "FT08 payment intent and expiry are audited",
       "pass": true
+    },
+    {
+      "name": "MR03 invalid signature creates no recovery intent",
+      "pass": true
+    },
+    {
+      "name": "MR03 signed failure is durably queued before acknowledged",
+      "pass": true
+    },
+    {
+      "name": "MR07 persisted event omits PII secrets and raw provider errors",
+      "pass": true
+    },
+    {
+      "name": "MR06 first failure creates one durable open alert",
+      "pass": true
+    },
+    {
+      "name": "MR06 generic financial retry cannot mutate an alert",
+      "pass": true
+    },
+    {
+      "name": "MR04 duplicate delivery respects backoff without repeat provider read",
+      "pass": true
+    },
+    {
+      "name": "MR04 competing workers perform one recovery",
+      "pass": true
+    },
+    {
+      "name": "MR06 successful recovery closes the original alert",
+      "pass": true
+    },
+    {
+      "name": "MR04 processed event replay has no side effect",
+      "pass": true
+    },
+    {
+      "name": "MR04 retry limit requires manual review without another provider call",
+      "pass": true
+    },
+    {
+      "name": "MR08 owner cannot operate financial recovery",
+      "pass": true
+    },
+    {
+      "name": "MR08 foreign organization cannot retry another tenant task",
+      "pass": true
+    },
+    {
+      "name": "MR07 failed intervention audit rolls back retry state",
+      "pass": true
+    },
+    {
+      "name": "MR06 authorized retry recovers the same task",
+      "pass": true
+    },
+    {
+      "name": "MR07 manual intervention has operator and trace audit",
+      "pass": true
+    },
+    {
+      "name": "MR05 periodic compensation deduplicates the 15-minute slot",
+      "pass": true
+    },
+    {
+      "name": "MR08 recovery respects RLS across organization contexts",
+      "pass": true
+    },
+    {
+      "name": "MR06 recovery dashboard lists tenant-scoped tasks",
+      "pass": true
+    },
+    {
+      "name": "MR04 stale worker cannot finalize after lease ownership changes",
+      "pass": true
+    },
+    {
+      "name": "MR04 crash after projection commit recovers through event deduplication",
+      "pass": true
+    },
+    {
+      "name": "MR06 repeated failure does not duplicate source alerts",
+      "pass": true
     }
   ]
 }

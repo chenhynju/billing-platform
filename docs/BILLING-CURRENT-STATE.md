@@ -1,3 +1,5 @@
+> 最新状态（2026-10-21）：以下2026-10-19/20章节为历史基线，不能当成当前缺口。独立前后端已部署，Stripe/PayPal固定订阅及Stripe固定期限真实测试付款已通过；真实按量USD1.30闭环与回调持久化/重试/告警/补偿已完成。详见[当前恢复设计和证据](BILLING-RECOVERY-DESIGN.md)。Live未启用；worker仅对独立测试组织放行。
+
 # 当前项目状况（2026-10-19）
 
 独立工程：`D:\appspace\billandcharge`；GitHub `chenhynju/billing-platform`，开发分支 `codex/plan-entitlements`。本报告基线提交 `62f88e8`。TeamSpace 原工程未修改。

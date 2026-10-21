@@ -52,15 +52,20 @@ export class PayPalBillingService {
     const result=await this.request('/v1/notifications/verify-webhook-signature','POST',{auth_algo:headers[fields[0]],cert_url:headers[fields[1]],transmission_id:headers[fields[2]],transmission_sig:headers[fields[3]],transmission_time:headers[fields[4]],webhook_id:id,webhook_event:event});
     if(result.verification_status!=='SUCCESS')throw new UnauthorizedException('PayPal 签名无效');
   }
-  async handle(event:any) {
+  async resolveOrganization(event:any) {
     if(typeof event?.id!=='string'||typeof event?.event_type!=='string')throw new BadRequestException('PayPal 事件无效');
     const supported=['BILLING.SUBSCRIPTION.ACTIVATED','BILLING.SUBSCRIPTION.UPDATED','BILLING.SUBSCRIPTION.CANCELLED','BILLING.SUBSCRIPTION.SUSPENDED','BILLING.SUBSCRIPTION.EXPIRED','BILLING.SUBSCRIPTION.PAYMENT.FAILED','PAYMENT.SALE.COMPLETED'];
-    if(!supported.includes(event.event_type))return{received:true,ignored:true};
+    if(!supported.includes(event.event_type))return null;
     const externalId=event.event_type.startsWith('BILLING.SUBSCRIPTION.')?event.resource?.id:event.resource?.billing_agreement_id;
     if(typeof externalId!=='string')throw new BadRequestException('PayPal 订阅编号缺失');
     const org=await this.prisma.withBillingMaintenance(tx=>tx.organization.findUnique({where:{paypalSubscriptionId:externalId}}));
     if(!org)throw new BadRequestException('PayPal 订阅尚未映射，请稍后重试');
-    return this.sync(org.id,externalId,event);
+    return org;
+  }
+  async handle(event:any) {
+    const org=await this.resolveOrganization(event);
+    const id=event.event_type.startsWith('BILLING.SUBSCRIPTION.')?event.resource?.id:event.resource?.billing_agreement_id;
+    return org?this.sync(org.id,id,event):{received:true,ignored:true};
   }
   async reconcile(orgId:string) {
     const org=await this.prisma.withOrg(orgId,tx=>tx.organization.findUniqueOrThrow({where:{id:orgId}}));

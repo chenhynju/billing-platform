@@ -1,0 +1,31 @@
+{
+  "environment": "sandbox",
+  "apiImage": "billing-platform-api:sandbox-recovery-v3",
+  "apiImageDigest": "sha256:eec939ae107fcde767772cadd72e263ee82cadff33f7432c68b5acde662782fc",
+  "migration": "202610210001_billing_recovery",
+  "migrationStatus": "applied",
+  "vercelDeployment": "dpl_67qLuEHx5UnXrBTTU6AQGArKWioy",
+  "frontend": "https://billing.purelamp.uk",
+  "liveEnabled": false,
+  "meteringWorkerEnabled": true,
+  "recoveryWorkerEnabled": true,
+  "allowedOrganizations": [
+    "cmvhxy1cb0005ndolqw6vuzeu"
+  ],
+  "localVerification": {
+    "apiUnit": 46,
+    "webUnit": 2,
+    "postgresHttp": 182,
+    "webRoutes": 35
+  },
+  "realMeteringPayment": "passed",
+  "realRecoveryWorker": "passed",
+  "faultInjection": "isolated Postgres/HTTP, not production",
+  "notifications": "admin dashboard and structured logs only",
+  "disk": {
+    "usedPercent": 92,
+    "availableGb": 4.8,
+    "buildCacheReclaimedApproxMb": 853,
+    "expansionRecommendedGbAtLeast": 20
+  }
+}

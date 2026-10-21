@@ -1,3 +1,4 @@
+import { BillingRecoveryService } from './billing-recovery.service';
 import { BadRequestException, Body, Controller, Get, Post, Req, ServiceUnavailableException, UnauthorizedException, UseGuards, type RawBodyRequest } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
@@ -19,7 +20,7 @@ class CheckoutDto {
 
 @Controller('billing/stripe')
 export class StripeController {
-  constructor(private readonly config: ConfigService, private readonly prisma: PrismaService, private readonly billing: StripeBillingService) {}
+  constructor(private readonly config: ConfigService, private readonly prisma: PrismaService, private readonly billing: StripeBillingService, private readonly recovery?: BillingRecoveryService) {}
 
   @Get('configuration')
   @UseGuards(OrgContextGuard, PermissionsGuard)
@@ -59,6 +60,6 @@ export class StripeController {
       if (!req.rawBody || typeof signature !== 'string') throw new Error('signature required');
       event = this.billing.client().webhooks.constructEvent(req.rawBody, signature, secret);
     } catch { throw new UnauthorizedException({ code: 'STRIPE_SIGNATURE_INVALID', message: 'Stripe 签名无效' }); }
-    return this.billing.handle(event);
+    return this.recovery ? this.recovery.receive('stripe',event) : this.billing.handle(event);
   }
 }

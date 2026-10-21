@@ -1,3 +1,4 @@
+import { BillingRecoveryService } from './billing-recovery.service';
 import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
 import { IsIn, IsString } from 'class-validator';
 import type { Request } from 'express';
@@ -10,7 +11,7 @@ import { Public } from '../../common/decorators/public.decorator';
 class CheckoutDto { @IsString() planCode:string; @IsIn(['monthly','yearly']) interval:'monthly'|'yearly'; }
 @Controller('billing/paypal')
 export class PayPalController {
-  constructor(private readonly billing:PayPalBillingService){}
+  constructor(private readonly billing:PayPalBillingService,private readonly recovery?:BillingRecoveryService){}
   @Get('configuration') @UseGuards(OrgContextGuard,PermissionsGuard) @RequirePermissions('billing:view')
   configuration(){return this.billing.configuration();}
   @Post('checkout') @UseGuards(OrgContextGuard,PermissionsGuard) @RequirePermissions('billing:change')
@@ -20,5 +21,5 @@ export class PayPalController {
   @Post('cancel') @UseGuards(OrgContextGuard,PermissionsGuard) @RequirePermissions('billing:change')
   cancel(@CurrentOrg()org:OrgContext){return this.billing.cancel(org.organizationId);}
   @Public() @Post('webhook')
-  async webhook(@Req()req:Request){await this.billing.verify(req.headers,req.body);return this.billing.handle(req.body);}
+  async webhook(@Req()req:Request){await this.billing.verify(req.headers,req.body);return this.recovery?this.recovery.receive('paypal',req.body):this.billing.handle(req.body);}
 }

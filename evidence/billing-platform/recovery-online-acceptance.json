@@ -1,0 +1,79 @@
+{
+  "status": "passed",
+  "basis": "deployed public API and actual automatic worker; fault-injection recovery and fencing covered separately by isolated HTTP acceptance",
+  "verifiedAt": "2026-10-21T10:07:36.779Z",
+  "orgId": "cmvhxy1cb0005ndolqw6vuzeu",
+  "openAlerts": 0,
+  "operations": [
+    {
+      "id": "cmvhy4nnf003a3hz1zgy9zphb",
+      "organizationId": "cmvhxy1cb0005ndolqw6vuzeu",
+      "key": "webhook:stripe:evt_1USwOQEQmZqkfz2eLVHNqejf",
+      "kind": "WEBHOOK",
+      "status": "SUCCEEDED",
+      "attempts": 1
+    },
+    {
+      "id": "cmvhy4mqm002o3hz1rflc9lwv",
+      "organizationId": "cmvhxy1cb0005ndolqw6vuzeu",
+      "key": "webhook:stripe:evt_1USwOQEQmZqkfz2ecysYqacJ",
+      "kind": "WEBHOOK",
+      "status": "SUCCEEDED",
+      "attempts": 1
+    },
+    {
+      "id": "cmvhy4ijb00223hz1szf7k5y3",
+      "organizationId": "cmvhxy1cb0005ndolqw6vuzeu",
+      "key": "webhook:stripe:evt_1USwOKEQmZqkfz2ezwq48bhB",
+      "kind": "WEBHOOK",
+      "status": "SUCCEEDED",
+      "attempts": 1
+    },
+    {
+      "id": "cmvhy1u1w000s3hz1ml8w00s9",
+      "organizationId": "cmvhxy1cb0005ndolqw6vuzeu",
+      "key": "reconcile:stripe:1991752",
+      "kind": "RECONCILE",
+      "status": "SUCCEEDED",
+      "attempts": 1
+    },
+    {
+      "id": "cmvhxy6zj001tndol800tm3gn",
+      "organizationId": "cmvhxy1cb0005ndolqw6vuzeu",
+      "key": "webhook:stripe:evt_1USwJZEQmZqkfz2eJIsm2ub0",
+      "kind": "WEBHOOK",
+      "status": "SUCCEEDED",
+      "attempts": 1
+    },
+    {
+      "id": "cmvhxy6bb0019ndolm04tmcxf",
+      "organizationId": "cmvhxy1cb0005ndolqw6vuzeu",
+      "key": "webhook:stripe:evt_1USwJYEQmZqkfz2emBMAK19U",
+      "kind": "WEBHOOK",
+      "status": "SUCCEEDED",
+      "attempts": 1
+    }
+  ],
+  "checks": [
+    {
+      "name": "deployed recovery worker enabled",
+      "pass": true
+    },
+    {
+      "name": "automatic periodic reconciliation completed against real Stripe Test",
+      "pass": true
+    },
+    {
+      "name": "signed provider callbacks durably received and completed",
+      "pass": true
+    },
+    {
+      "name": "dashboard remains organization-scoped",
+      "pass": true
+    },
+    {
+      "name": "no unresolved recovery alerts for this test organization",
+      "pass": true
+    }
+  ]
+}

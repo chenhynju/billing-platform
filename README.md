@@ -77,3 +77,8 @@ Windows local build: set `NEXT_LOCAL_BUILD=true`, then run the Web `build` scrip
 ### 固定期限席位包（2026-10-20）
 
 保留月/年自动续费订阅；新增一次付清、有限天数、到期结束的席位包，不提供永久买断。后台配置、付款校验、到期、退款和多租户验收按 [FT01–FT08设计](docs/FIXED-TERM-SEATS-DESIGN.md)执行；真实渠道与本地替身验收分别记录。
+
+
+### 真实按量与回调恢复（2026-10-21）
+
+[MR01–MR08设计与验收](docs/BILLING-RECOVERY-DESIGN.md)：已验签且映射组织的Webhook先持久化，再处理；自动退避、租约、失败告警、每15分钟补偿对账和管理员恢复工作台均已实现。沙箱计量及恢复worker仅对白名单测试组织启用，Live仍关闭。真实业务API产生3次用量，Stripe Meter聚合3次，测试账期实付USD1.30（基础USD1+用量USD0.30），真实回调及财务核对通过。异常路径用隔离数据库验证；告警为后台工作台与日志，不含邮件/短信。

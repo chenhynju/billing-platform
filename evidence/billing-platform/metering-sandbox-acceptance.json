@@ -1,0 +1,38 @@
+{
+  "status": "passed",
+  "basis": "real Stripe Test Meter + automatic worker + Test Clock renewal + real invoice payment + public API and signed webhooks; no manual reconciliation",
+  "verifiedAt": "2026-10-21T10:05:48.612Z",
+  "orgId": "cmvhxy1cb0005ndolqw6vuzeu",
+  "meterId": "mtr_test_61VcKGpJZZbFfZPjv41EQmZqkfz2eRJ2",
+  "subscriptionId": "sub_1USwJWEQmZqkfz2e1obWeA6f",
+  "invoiceId": "in_1USwOJEQmZqkfz2ewkmYATwB",
+  "expectedQuantity": 3,
+  "paidMinor": 130,
+  "expectedMinor": 130,
+  "checks": [
+    {
+      "name": "three authorized project-list requests persisted one event each",
+      "pass": true
+    },
+    {
+      "name": "automatic allowlisted worker submitted three unique events",
+      "pass": true
+    },
+    {
+      "name": "Stripe asynchronously aggregated exactly three calls",
+      "pass": true
+    },
+    {
+      "name": "real renewal invoice charged base plus measured usage",
+      "pass": true
+    },
+    {
+      "name": "real webhook synchronized paid invoice and active subscription",
+      "pass": true
+    },
+    {
+      "name": "financial export matches real measured payment",
+      "pass": true
+    }
+  ]
+}

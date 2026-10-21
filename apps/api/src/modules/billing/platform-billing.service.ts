@@ -178,6 +178,7 @@ export class PlatformBillingService {
   async dispatch(orgId: string, id: string, actor: BillingActor) {
     const op = await this.prisma.withOrg(orgId, tx => tx.billingOperation.findFirst({ where: { id, organizationId: orgId } }));
     if (!op) throw new NotFoundException('操作不存在');
+    if (!['USAGE','REFUND','COUPON'].includes(op.kind)) throw new BadRequestException('此任务须使用对应的恢复或计量入口');
     if (['SUCCEEDED', 'SUBMITTED', 'FAILED', 'CANCELED'].includes(op.status)) return op;
     // Stripe retains request keys for at least 24h. Beyond that, unknown creation must not be retried blindly.
     if (!op.externalId && Date.now() - op.createdAt.getTime() > 23 * 3600000) throw new ConflictException('结果未知且接近渠道幂等窗口，请人工核对外部记录');

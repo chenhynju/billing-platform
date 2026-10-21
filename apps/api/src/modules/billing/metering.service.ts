@@ -1,3 +1,4 @@
+import { raiseBillingAlert } from './billing-alert';
 import { BadRequestException, ConflictException, Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { ConfigService } from '@nestjs/config';
@@ -37,7 +38,7 @@ export class MeteringService {
       const row=await tx.billingOperation.findFirstOrThrow({where:{id,organizationId:orgId,kind:'METER'}});
       if(!['PENDING','UNKNOWN'].includes(row.status))return null;
       if(row.leaseUntil&&row.leaseUntil>new Date()||row.nextAttemptAt&&row.nextAttemptAt>new Date())return null;
-      if(row.attempts>=6||Date.now()-row.createdAt.getTime()>23*3600000){await tx.billingOperation.update({where:{id},data:{status:'FAILED',error:'REVIEW_REQUIRED：超出自动重试次数或渠道幂等窗口'}});return null;}
+      if(row.attempts>=6||Date.now()-row.createdAt.getTime()>23*3600000){await tx.billingOperation.update({where:{id},data:{status:'FAILED',error:'REVIEW_REQUIRED：超出自动重试次数或渠道幂等窗口'}});await raiseBillingAlert(tx,orgId,id,'METER_REVIEW_REQUIRED');return null;}
       return tx.billingOperation.update({where:{id},data:{leaseToken:token,leaseUntil:new Date(Date.now()+60000),attempts:{increment:1}}});
     });
     if(!op)return {dispatched:false};
@@ -59,7 +60,8 @@ export class MeteringService {
   async tick(){
     if(this.config.get('BILLING_WORKER_ENABLED')!=='true'||this.running)return;
     this.running=true;
-    try{let cursor:string|undefined;for(;;){const orgs=await this.prisma.withBillingMaintenance(tx=>tx.organization.findMany({where:{stripeCustomerId:{not:null}},select:{id:true},orderBy:{id:'asc'},take:100,...(cursor?{cursor:{id:cursor},skip:1}:{})}));for(const org of orgs)await this.flush(org.id);if(orgs.length<100)break;cursor=orgs[orgs.length-1].id;}}
+    const allowed=String(this.config.get('BILLING_METERING_ORGANIZATION_IDS','')).split(',').map(s=>s.trim()).filter(Boolean);
+    try{let cursor:string|undefined;for(;;){const orgs=await this.prisma.withBillingMaintenance(tx=>tx.organization.findMany({where:{stripeCustomerId:{not:null},...(allowed.length?{id:{in:allowed}}:{})},select:{id:true},orderBy:{id:'asc'},take:100,...(cursor?{cursor:{id:cursor},skip:1}:{})}));for(const org of orgs)await this.flush(org.id);if(orgs.length<100)break;cursor=orgs[orgs.length-1].id;}}
     catch{this.logger.error('Metering worker failed; pending intents are retained');}finally{this.running=false;}
   }
 }

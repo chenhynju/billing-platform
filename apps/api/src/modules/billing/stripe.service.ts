@@ -68,10 +68,10 @@ export class StripeBillingService {
     return {url:session.url,sessionId:session.id,trialDaysApplied:trialDays,seats:plan.seatBased?seats:plan.seatsIncluded};
   }
 
-  async handle(event: Stripe.Event) {
+  async resolveOrganization(event: Stripe.Event) {
     if (event.livemode !== (this.configuration().mode === 'live')) throw new BadRequestException('Stripe 环境不匹配');
     const supported = ['customer.subscription.created', 'customer.subscription.updated', 'customer.subscription.deleted', 'customer.subscription.trial_will_end', 'invoice.paid', 'invoice.payment_failed', 'checkout.session.completed', 'checkout.session.async_payment_succeeded', 'checkout.session.async_payment_failed', 'checkout.session.expired', 'invoice.updated', 'invoice.voided', 'invoice.marked_uncollectible', 'refund.created', 'refund.updated', 'refund.failed', 'charge.refunded'];
-    if (!supported.includes(event.type)) return { received: true, ignored: true };
+    if (!supported.includes(event.type)) return null;
     const obj = event.data.object as unknown as { customer?: string | { id: string } };
     let customerId = typeof obj.customer === 'string' ? obj.customer : obj.customer?.id;
     if (!customerId && event.type.startsWith('refund.')) {
@@ -79,10 +79,15 @@ export class StripeBillingService {
       const chargeId = typeof chargeRef === 'string' ? chargeRef : chargeRef?.id;
       if (chargeId) { const charge = await this.client().charges.retrieve(chargeId); customerId = typeof charge.customer === 'string' ? charge.customer : charge.customer?.id; }
     }
-    if (!customerId) return { received: true, ignored: true };
+    if (!customerId) return null;
     const org = await this.prisma.withBillingMaintenance(tx => tx.organization.findUnique({ where: { stripeCustomerId: customerId } }));
     if (!org) throw new BadRequestException({ code: 'STRIPE_CUSTOMER_UNMAPPED', message: '客户尚未映射组织，请稍后重试' });
-    return this.sync(org.id, customerId, event);
+    return org;
+  }
+
+  async handle(event: Stripe.Event) {
+    const org = await this.resolveOrganization(event);
+    return org ? this.sync(org.id, org.stripeCustomerId!, event) : {received:true,ignored:true};
   }
 
   async reconcile(orgId: string) {

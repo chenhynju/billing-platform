@@ -1,4 +1,5 @@
 'use client';
+import { BillingRecovery } from '@/components/billing-recovery';
 import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { CreditCard, FileText, Layers3, RefreshCw, Plus, TicketPercent, Activity, ArrowUpRight } from 'lucide-react';
 import { Card, Button, Badge, Input, Field, Select, Modal, Empty } from '@/components/ui';
@@ -9,7 +10,7 @@ import { BillingLifecycle, MeterEditor } from '@/components/billing-lifecycle';
 import { BenefitDefinitions, BenefitEditor, BenefitMatrix, BenefitInputs, Definition } from '@/components/billing-benefits';
 
 type Row = Record<string, any>;
-const tabs = ['套餐配置', '权益目录', '权益矩阵', '客户订阅', '用量计费', '优惠券', '账单与退款', '事件与对账', '订阅变更', '计量投递', '催收', '收入核对', 'PayPal订阅'] as const;
+const tabs = ['套餐配置', '权益目录', '权益矩阵', '客户订阅', '用量计费', '优惠券', '账单与退款', '恢复与告警', '事件与对账', '订阅变更', '计量投递', '催收', '收入核对', 'PayPal订阅'] as const;
 type Tab = typeof tabs[number];
 const label: Record<string, string> = { DRAFT: '草稿', PUBLISHED: '已发布', ARCHIVED: '已归档', LEGACY: '历史套餐', ACTIVE: '生效中', PAST_DUE: '逾期', CANCELED: '已取消', PENDING: '待确认', UNKNOWN: '结果待核对', SUBMITTED: '已提交计量', SUCCEEDED: '已完成', FAILED: '失败', paid: '已支付', open: '待支付', draft: '草稿', refunded: '已退款', partially_refunded: '部分退款', unpaid: '未支付', failed: '支付失败' };
 const money = (minor: number, currency = 'usd') => new Intl.NumberFormat('zh-CN', { style: 'currency', currency }).format(minor / 100);
@@ -106,7 +107,8 @@ export default function BillingPage() {
         {tab === '客户订阅' && <div className="flex gap-2"><Button variant="secondary" disabled={busy || !config?.enabled} onClick={() => action('portal')}>管理现有订阅</Button><Button disabled={busy || !config?.enabled} onClick={() => open('checkout')}>为客户创建订阅链接<ArrowUpRight size={14} /></Button></div>}
         {tab === '优惠券' && <Button disabled={busy || !config?.enabled} onClick={() => open('coupon')}><TicketPercent size={14} />创建优惠券</Button>}
         {tab === '用量计费' && <Button disabled={busy || !config?.enabled} onClick={() => open('usage')}>登记用量</Button>}
-        {tab === '事件与对账' && <Button disabled={busy || !config?.enabled} onClick={() => action('reconcile')}>{busy ? '正在对账…' : '同步 Stripe 当前状态'}</Button>}
+        {tab === '恢复与告警' && <BillingRecovery key={orgId} operations={data.operations} refresh={refresh}/>}
+      {tab === '事件与对账' && <Button disabled={busy || !config?.enabled} onClick={() => action('reconcile')}>{busy ? '正在对账…' : '同步 Stripe 当前状态'}</Button>}
       </div>
       {tab === 'PayPal订阅' && <PayPalBilling key={orgId} plans={plans} refresh={refresh}/>}
       {tab === '套餐配置' && <Table headings={['套餐 / 版本编码', '固定价格', '权益配额', '按量价格', '状态', '操作']} rows={plans.map(p => [<div key={p.id}><b>{p.name}</b><p className="text-xs text-slate-400 mt-1">{p.code}</p></div>, p.purchaseMode === 'FIXED_TERM' ? `${money(p.termMinor, p.currency)} / ${p.termDays}天${p.seatBased ? ' / 席位' : ''} · 不续费` : `${money(Number(p.priceMonthly) * 100, p.currency)} / 月 · ${money(Number(p.priceYearly) * 100, p.currency)} / 年`, `${p.seatsIncluded} 席位 · ${p.aiCredits.toLocaleString()} tokens · ${p.maxProjects} 项目 · ${p.storageGb} GB`, p.meters?.length ? p.meters.map((m: Row) => `${m.key}: ${money(m.unitAmount, p.currency)} / 单位`).join('；') : p.meterEventName ? `${money(p.usageUnitAmount, p.currency)} / 单位 · ${p.meterEventName}` : '未启用', <Status key="status" value={p.publication} />, <div key="actions" className="flex gap-2"><Button size="sm" variant="secondary" disabled={busy} onClick={() => copyPlan(p)}>复制为新档位</Button>{p.publication === 'DRAFT' && <Button size="sm" variant="secondary" disabled={busy} onClick={() => open('plan', p)}>编辑草稿</Button>}{p.publication === 'DRAFT' && <Button size="sm" disabled={busy} onClick={() => action(`plans/${p.id}/publish`)}>校验并发布</Button>}{p.publication !== 'ARCHIVED' && p.code !== 'FREE' && <Button size="sm" variant="secondary" disabled={busy} onClick={() => action(`plans/${p.id}/archive`)}>归档</Button>}<Button size="sm" variant="ghost" onClick={() => setDetail(p)}>详情</Button></div>])} />}
@@ -117,6 +119,7 @@ export default function BillingPage() {
       {tab === '用量计费' && <><p className="p-5 text-xs text-slate-500">用量提交不代表已出账或已收款。仅接收有效按量订阅账期内的用量；重试沿用同一操作及幂等键。</p><Operations rows={data.operations.filter((o: Row) => o.kind === 'USAGE')} busy={busy} retry={id => action(`operations/${id}/retry`)} detail={setDetail} /></>}
       {tab === '优惠券' && <Table headings={['优惠码', '折扣', '兑换上限', '到期时间', '状态']} rows={data.coupons.map((c: Row) => [c.code, `${c.percentOff}% off · 首次账单`, String(c.timesRedeemed ?? 0) + ' / ' + c.maxRedemptions, new Date(c.expiresAt).toLocaleString(), <Status key="status" value={c.status} />])} />}
       {tab === '账单与退款' && <><Table headings={['账单', '金额', '已付 / 已退', '账单状态', '支付状态', '操作']} rows={data.invoices.map((i: Row) => [i.number ?? i.externalId, money(i.total, i.currency), `${money(i.amountPaid, i.currency)} / ${money(i.amountRefunded, i.currency)}`, <Status key="s" value={i.status} />, <Status key="p" value={i.paymentStatus} />, <div key="invoice-actions" className="flex gap-2"><Button size="sm" variant="ghost" onClick={()=>setDetail(i)}>明细</Button><Button key="refund" size="sm" variant="secondary" disabled={busy || i.status !== 'paid' || i.amountPaid <= i.amountRefunded} onClick={() => open('refund', i)}>发起退款</Button></div>])} /><div className="p-5 border-t border-slate-100 text-sm font-semibold">退款操作</div><Operations rows={data.operations.filter((o: Row) => o.kind === 'REFUND')} busy={busy} retry={id => action(`operations/${id}/retry`)} detail={setDetail} /></>}
+      {tab === '恢复与告警' && <BillingRecovery key={orgId} operations={data.operations} refresh={refresh}/>}
       {tab === '事件与对账' && <><Operations rows={data.operations} busy={busy} retry={id => action(`operations/${id}/retry`)} detail={setDetail} /><div className="p-5 border-t border-slate-100 text-sm font-semibold">已验签并处理的渠道事件</div><Table headings={['事件 ID', '渠道', '类型', '处理结果', '接收时间']} rows={data.events.map((e: Row) => [e.eventId, e.provider, e.type, e.processed ? '已提交事务' : '未应用', new Date(e.createdAt).toLocaleString()])} /></>}
     </Card>}
     <Modal open={modal !== null} onClose={() => !busy && setModal(null)} title={modal === 'plan' ? (editId ? '编辑套餐草稿' : '新建套餐版本') : modal === 'coupon' ? '创建优惠券' : modal === 'usage' ? '登记客户用量' : modal === 'checkout' ? '创建客户订阅链接' : '发起账单退款'} wide={modal === 'plan'}>

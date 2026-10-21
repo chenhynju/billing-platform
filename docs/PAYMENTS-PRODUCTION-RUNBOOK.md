@@ -80,3 +80,12 @@ PayPal在Developer Dashboard → Testing Tools → Sandbox Accounts选择Persona
 Stripe无需买家测试账户。使用浏览器“purelamp 沙盒”标签中的本项目Checkout，选择银行卡而非Link快捷登录，输入4242 4242 4242 4242、12/34等未来有效期和任意三位CVC，确认页面处于测试模式、金额USD29/月后提交。测试不发生真实资金移动。完成页面返回后仍须核实渠道会话paid/complete、真实Webhook和本地订阅权益；不能只看返回页。参考[Stripe官方测试卡](https://docs.stripe.com/testing)。
 
 当前验收更新：用户已完成Stripe托管测试付款，渠道complete/paid、USD29已付发票、真实invoice.paid与checkout.session.completed回调、本地ACTIVE和配额同步六项核验通过。PayPal也已完成真实Sandbox买家付款和回调闭环。当前两种渠道仍为测试模式，生产扣款开关未开启；正式上线按本手册使用独立Live对象和环境，不复用沙箱客户、订单或凭据。
+
+
+## 2026-10-21：计量与恢复worker
+
+当前沙箱已受控启用两种worker，只允许 `cmvhxy1cb0005ndolqw6vuzeu` 测试组织。`BILLING_WORKER_ENABLED=true`负责Meter投递，`BILLING_METERING_ORGANIZATION_IDS`为逗号分隔组织白名单；`BILLING_RECOVERY_WORKER_ENABLED=true`与`BILLING_RECOVERY_ORGANIZATION_IDS`负责回调恢复及每15分钟补偿。空白名单表示所有已映射组织，因此首次启用必须明确设置白名单，审核历史PENDING/UNKNOWN及Meter映射后再逐步扩大。修改配置后重建API容器；关闭worker不删除持久任务。
+
+迁移需包含202610210001_billing_recovery。合法Webhook在成功持久化前不能返回成功；验签失败、未映射组织或数据库失败仍由渠道重投。成功入队后失败会保留UNKNOWN及退避时间，8次后FAILED人工复核。后台“恢复与告警”可以重试原任务；通用退款/优惠券重试入口不能修改此类任务。告警去重，恢复后自动关闭；目前仅后台及日志，不发送邮件/短信。
+
+真实按量发票、支付、签名事件和报表已在Test Clock验证，见恢复设计。该结果不等于Live账户开通、银行到账、生产全量worker或大客户负载验收。脚本 `acceptance-metering-sandbox.cjs` 分setup/record/aggregation/advance/verify/recovery阶段，状态写入服务器私有目录，可重复读取验证；不调用手工Meter flush或手工对账。
