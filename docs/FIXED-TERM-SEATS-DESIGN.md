@@ -43,8 +43,10 @@ Stripe Checkout 的 [payment 模式](https://docs.stripe.com/api/checkout/sessio
 - 前端35条路由构建通过；Vercel部署 `dpl_M6H28dGGf2tVMwfvCcQv3rfQGct2`，域名 https://billing.purelamp.uk 。
 - 独立腾讯云沙箱API使用 `billing-platform-api:sandbox-fixed-term-v2`，已备份自身数据库，再成功迁移 `202610200001_fixed_term`。非root镜像已修复迁移SQL读取权限；API/数据库/Redis正常，磁盘84%，剩余9.2GB。旧镜像保留。未启用Live。
 - 真实Stripe Test已通过公开API创建并发布 `SANDBOX_TERM_30D`，3席位×USD1，一次付清USD3，有效30天。已核对payment模式、无渠道subscription、结账重放复用、未付款无权益；见 `evidence/billing-platform/fixed-term-online-acceptance.json`。
-- 新一次性订单的付款与真实Webhook授予仍需用户在右侧收银台完成。此前月付Stripe/PayPal已支付证据不代替本次验收。
+- 2026-10-21用户完成本次Stripe Test一次性付款：USD3，3席位，起止为2026-10-21 17:22:58至2026-11-20 17:22:58（北京时间）。真实invoice.paid和checkout.session.completed回调均已处理；本地权益ACTIVE，渠道subscription为空，无手工对账/授权。见 `evidence/billing-platform/fixed-term-payment-acceptance.json`。先前建单证据保留当时的pending状态作为历史记录。
 
 后台操作：套餐配置→新建版本→购买方式选固定期限→输入天数、一次性金额、每席位/组织计价与权益→绑定Stripe one-time Price→保存草稿→校验发布。选择客户组织创建结账链接；付款后在客户订阅检查到期时间。固定期限不通过周期变更或Portal续费；到期后主动重新购买。
 
 线上验收脚本：`apps/api/scripts/online-fixed-term.cjs`负责独立Test套餐及建单；`verify-fixed-term.cjs`只读取渠道及公开API，不调用手工对账。管理员密码由`BILLING_ACCESS_FILE`读取，Stripe Test key由环境读取。一次性URL和访问凭据保存在忽略目录，不入仓库。
+
+最终付款验收于2026-10-21通过：渠道支付、发票、真实回调、3席位及精确30天期限均核实。到期执行和退款路径以本地隔离验收为证；未等待真实30天到期，也未对这笔新付款执行真实退款。

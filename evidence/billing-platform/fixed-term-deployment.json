@@ -19,5 +19,6 @@
     "postgresHttp": 161,
     "webRoutes": 35
   },
-  "newFixedTermRealPayment": "pending-human-payment"
+  "newFixedTermRealPayment": "passed",
+  "paymentEvidence": "fixed-term-payment-acceptance.json"
 }

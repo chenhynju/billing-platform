@@ -1,0 +1,30 @@
+{
+  "verifiedAt": "2026-10-21T09:27:52.0392226Z",
+  "orgId": "cmvgr1k2r000712lf7wr4thgk",
+  "paymentStatus": "paid",
+  "channelSubscription": null,
+  "basis": "Real Stripe Test state verified on server at 2026-10-21T09:24:45.244Z without manual reconciliation; public API projection independently refreshed",
+  "invoiceId": "in_1USvjbEQmZqkfz2eYBVK4zQB",
+  "paidMinor": 300,
+  "mode": "payment",
+  "cancelAtPeriodEnd": true,
+  "webhookEvents": [
+    {
+      "eventId": "evt_1USvjfEQmZqkfz2eC4A6a7LZ",
+      "type": "invoice.paid",
+      "processed": true
+    },
+    {
+      "eventId": "evt_1USvjeEQmZqkfz2elcwB7nv4",
+      "type": "checkout.session.completed",
+      "processed": true
+    }
+  ],
+  "currency": "usd",
+  "sessionId": "cs_test_a1qg2mwIZaSHwNahLz24zAx5rqNWRnYdzrVX49oSrxwmZcBcWqO1WTGcKj",
+  "validFrom": "2026-10-21T09:22:58Z",
+  "validUntil": "2026-11-20T09:22:58Z",
+  "provider": "stripe_fixed_term",
+  "status": "passed",
+  "purchasedSeats": 3
+}
