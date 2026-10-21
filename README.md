@@ -85,4 +85,6 @@ Windows local build: set `NEXT_LOCAL_BUILD=true`, then run the Web `build` scrip
 
 ### 高级订阅、优惠券与恢复演练（2026-10-21）
 
+[新一轮自测与未完成项](evidence/billing-platform/SELFTEST-20261021.md)：API49、Web2、隔离数据库/HTTP182及线上只读20项通过，API/Web构建通过；本轮浏览器控制超时，页面交互未复验。商户目前仅Sandbox，Live未启用。
+
 [详细报告与未验证边界](docs/ADVANCED-ACCEPTANCE-AND-RESTORE.md)：真实Stripe Test试用转付费、拒付后补缴升级、预约/取消/到期降级、优惠码并发限次/过期共17项通过，并修复Schedule参数兼容与未知创建恢复。在线快照恢复到无外网隔离PG/Redis/API，45张表摘要与上传文件一致，真实登录、下载和跨组织拒绝共15项恢复检查通过。Live及异地定时加密备份仍未完成。

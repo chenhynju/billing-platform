@@ -20,12 +20,14 @@ Platform catalog is global; audited writes carry a verified operator organizatio
 | BP01 / BR01 / D01 / AT01 | Operator catalog, editable draft, revision-checked publication, immutable published price | `/admin/billing/plans` create/PATCH/publish/archive | HTTP draft/save/publish/conflict/race assertions, browser save/edit/publish |
 | BP02 / BR02 / D02 / AT02 | Provider is authoritative, redirect grants no rights | Stripe checkout/portal/webhook, organization lock | Signed duplicate/past_due/recovery HTTP assertions |
 | BP03 / BR03 / D03 / AT03 | Persist usage, payload-bound dedupe, retry deadline | Usage operation reserve/dispatch | Unit and isolated usage tests |
-| BP04 / BR04 / D04 / AT04 | Percent-off once, cap/expiry, provider redemption | Coupon/promotion create + reconciliation | Unit replay/conflict + browser create; real redemption NOT_RUN |
+| BP04 / BR04 / D04 / AT04 | Percent-off once, cap/expiry, provider redemption | Coupon/promotion create + reconciliation | Unit replay/conflict + browser create; real Stripe Test race/cap/expiry passed 2026-10-21, see ADVANCED-ACCEPTANCE-AND-RESTORE.md |
 | BP05 / BR05 / D05 / AT05 | Refund reserve, cannot exceed paid balance, unknown recovery | Refund reserve/dispatch + remote metadata recovery | Concurrent DB refund, unknown retry, browser refund |
 | BP06 / BR06 / D06 / AT06 | Current invoice/payment/refund projections | Stripe invoice/payment/charge sync | Signed HTTP refund projection + browser USD70→USD90 |
 | BP07 / BR07 / D07 / AT07 | Verified staff/client scope, RLS, mandatory audit, explicit environment | PlatformAdminGuard + OrgContextGuard + DB policies | Owner/foreign HTTP denial, RLS read/write, rollback, browser denial |
 
 Evidence and NOT_RUN boundaries: `evidence/billing-platform/DELIVERY.md`.
+
+The original delivery is historical. Current deployment/provider/restore acceptance is recorded in `docs/ADVANCED-ACCEPTANCE-AND-RESTORE.md`; the latest fresh regression and remaining release gates are in `evidence/billing-platform/SELFTEST-20261021.md`. Live remains unverified and disabled.
 
 BP08 / BR08 / D08 / AT08：保留 TeamSpace 多租户及 RuoYi-Vue 风格组织、角色、菜单、部门、岗位、数据范围管理。项目/任务/文件与实时连接遵守相同资源授权；READ 不可写，撤销后后续访问拒绝，跨组织访问拒绝。计费权限与租户 Owner 权限保持独立。
 

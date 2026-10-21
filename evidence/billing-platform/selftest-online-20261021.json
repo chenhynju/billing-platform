@@ -1,0 +1,125 @@
+{
+  "status": "passed",
+  "verifiedAt": "2026-10-21T14:40:17.425Z",
+  "basis": "fresh deployed public HTTP and read-only Stripe Test/PayPal Sandbox lookups; no new payments, no manual reconciliation",
+  "checks": [
+    {
+      "name": "public API ready",
+      "pass": true
+    },
+    {
+      "name": "anonymous admin access denied",
+      "pass": true
+    },
+    {
+      "name": "verified admin login succeeds",
+      "pass": true
+    },
+    {
+      "name": "foreign organization context denied",
+      "pass": true
+    },
+    {
+      "name": "snapshots remain tenant scoped",
+      "pass": true
+    },
+    {
+      "name": "Stripe remains configured for Test",
+      "pass": true
+    },
+    {
+      "name": "PayPal remains configured for Sandbox",
+      "pass": true
+    },
+    {
+      "name": "trial paid invoice matches current provider state",
+      "pass": true
+    },
+    {
+      "name": "trial current tier and seats remain correct",
+      "pass": true
+    },
+    {
+      "name": "change paid invoice matches current provider state",
+      "pass": true
+    },
+    {
+      "name": "change current tier and seats remain correct",
+      "pass": true
+    },
+    {
+      "name": "scheduled change remains finalized",
+      "pass": true
+    },
+    {
+      "name": "discounted invoice and redemption count remain correct",
+      "pass": true
+    },
+    {
+      "name": "fixed term remains a paid one-off without channel subscription",
+      "pass": true
+    },
+    {
+      "name": "authorized upload still downloads with original hash",
+      "pass": true
+    },
+    {
+      "name": "foreign upload download is denied",
+      "pass": true
+    },
+    {
+      "name": "advanced acceptance tenants have no unresolved recovery alerts",
+      "pass": true
+    },
+    {
+      "name": "PayPal paid subscription remains active and locally synchronized",
+      "pass": true
+    },
+    {
+      "name": "stripe webhook rejects unsigned events",
+      "pass": true
+    },
+    {
+      "name": "paypal webhook rejects unsigned events",
+      "pass": true
+    }
+  ],
+  "recoveries": {
+    "trial": {
+      "openAlerts": 0,
+      "unresolved": 0
+    },
+    "change": {
+      "openAlerts": 0,
+      "unresolved": 0
+    },
+    "couponA": {
+      "openAlerts": 0,
+      "unresolved": 0
+    },
+    "couponB": {
+      "openAlerts": 0,
+      "unresolved": 0
+    },
+    "couponExpiry": {
+      "openAlerts": 0,
+      "unresolved": 0
+    }
+  },
+  "paypalState": {
+    "id": "I-UTPDWV6WJ394",
+    "status": "ACTIVE",
+    "lastPayment": {
+      "currency_code": "USD",
+      "value": "29.0"
+    },
+    "local": [
+      {
+        "externalId": "I-UTPDWV6WJ394",
+        "status": "ACTIVE",
+        "providerStatus": null
+      }
+    ]
+  },
+  "liveEnabled": false
+}
