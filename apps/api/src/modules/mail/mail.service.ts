@@ -26,6 +26,17 @@ export class MailService {
     return this.resend !== null;
   }
 
+  async sendBillingNotice(to:string,event:string,invoiceId:string,idempotencyKey:string):Promise<SendResult>{
+    if(!this.resend)throw new Error('计费通知需要实际邮件渠道，不能使用console替身');
+    const recovered=event==='PAYMENT_RECOVERED';
+    const sandbox=this.config.get('ALLOW_LIVE_BILLING')!=='true';
+    const subject=(sandbox?'【沙箱演练】':'')+(recovered?'【Billing Platform】订阅付款已恢复':'【Billing Platform】订阅付款失败');
+    const text=`${recovered?'支付渠道已确认账单付款，订阅状态已同步。':'支付渠道报告账单未付，请联系平台计费管理员更新支付方式或补缴。'}\n账单编号：${invoiceId}\n请勿回复邮件提供银行卡或密码。`;
+    const {data,error}=await this.resend.emails.send({from:this.from,to,subject,text},{idempotencyKey});
+    if(error||!data?.id)throw new Error('计费邮件渠道未确认受理');
+    return {provider:'resend',id:data.id};
+  }
+
   /** 注册验证邮件 */
   async sendVerificationEmail(to: string, url: string, name?: string): Promise<SendResult> {
     const hi = name ? `，${name}` : '';

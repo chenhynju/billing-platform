@@ -1,0 +1,160 @@
+{
+  "status": "incomplete",
+  "missing": [
+    "EP03 PAYMENT_FAILED mail has delivered provider event",
+    "EP03 PAYMENT_RECOVERED mail has delivered provider event"
+  ],
+  "verifiedAt": "2026-10-22T15:58:38.576Z",
+  "basis": "real Stripe Test renewals/refunds, deployed business API and real provider callbacks; Resend acceptance recorded separately from delivered status",
+  "checks": [
+    {
+      "name": "EP05 refundSuccess replay returns original refund",
+      "pass": true
+    },
+    {
+      "name": "EP05 asynchronous refund is not prematurely successful",
+      "pass": true
+    },
+    {
+      "name": "EP05 refundPending replay returns original refund",
+      "pass": true
+    },
+    {
+      "name": "EP05 refundFailure replay returns original refund",
+      "pass": true
+    },
+    {
+      "name": "EP05 refundSuccess reaches real terminal provider and local status",
+      "pass": true
+    },
+    {
+      "name": "EP06 refundSuccess invoice refunded balance matches outcome",
+      "pass": true
+    },
+    {
+      "name": "EP05 real renewal decline revokes paid status and opens dunning",
+      "pass": true
+    },
+    {
+      "name": "EP05 refundPending reaches real terminal provider and local status",
+      "pass": true
+    },
+    {
+      "name": "EP06 refundPending invoice refunded balance matches outcome",
+      "pass": true
+    },
+    {
+      "name": "EP05 refundFailure reaches real terminal provider and local status",
+      "pass": true
+    },
+    {
+      "name": "EP06 refundFailure invoice refunded balance matches outcome",
+      "pass": true
+    },
+    {
+      "name": "EP05 late refund failure has operator alert",
+      "pass": true
+    },
+    {
+      "name": "EP06 refundSuccess financial gross and refunds reconcile",
+      "pass": true
+    },
+    {
+      "name": "EP06 refundPending financial gross and refunds reconcile",
+      "pass": true
+    },
+    {
+      "name": "EP06 refundFailure financial gross and refunds reconcile",
+      "pass": true
+    },
+    {
+      "name": "EP05 real over-refund request is rejected before channel call",
+      "pass": true
+    },
+    {
+      "name": "EP05 real renewal settlement restores active access and closes dunning",
+      "pass": true
+    },
+    {
+      "name": "EP03 PAYMENT_FAILED mail accepted once with provider receipt",
+      "pass": true
+    },
+    {
+      "name": "EP03 PAYMENT_RECOVERED mail accepted once with provider receipt",
+      "pass": true
+    }
+  ],
+  "financial": {
+    "refundSuccess": [
+      {
+        "type": "PAYMENT",
+        "grossMinor": 300,
+        "feeMinor": 39,
+        "netMinor": 261,
+        "status": "MATCHED",
+        "payoutStatus": "PAYOUT_UNVERIFIED"
+      },
+      {
+        "type": "REFUND",
+        "grossMinor": -100,
+        "feeMinor": 0,
+        "netMinor": -100,
+        "status": "MATCHED",
+        "payoutStatus": "PAYOUT_UNVERIFIED"
+      }
+    ],
+    "refundPending": [
+      {
+        "type": "PAYMENT",
+        "grossMinor": 300,
+        "feeMinor": 39,
+        "netMinor": 261,
+        "status": "MATCHED",
+        "payoutStatus": "PAYOUT_UNVERIFIED"
+      },
+      {
+        "type": "REFUND",
+        "grossMinor": -100,
+        "feeMinor": 0,
+        "netMinor": -100,
+        "status": "MATCHED",
+        "payoutStatus": "PAYOUT_UNVERIFIED"
+      }
+    ],
+    "refundFailure": [
+      {
+        "type": "PAYMENT",
+        "grossMinor": 300,
+        "feeMinor": 39,
+        "netMinor": 261,
+        "status": "MATCHED",
+        "payoutStatus": "PAYOUT_UNVERIFIED"
+      }
+    ]
+  },
+  "emailIds": {
+    "failure": "01a15f47-bfdd-7693-825f-3956d9dad8d1",
+    "recovery": "01a15f4b-697b-7c46-b1ff-84dbeeedf6ed"
+  },
+  "orgs": {
+    "dunning": {
+      "orgId": "cmviattjz002vzdragi8v0efh",
+      "subscriptionId": "sub_1UT1xeEQmZqkfz2eQFMKqAJP"
+    },
+    "refundSuccess": {
+      "orgId": "cmviatto6003hzdrav0ulen8x",
+      "subscriptionId": "sub_1UT1xhEQmZqkfz2efmpOJcp6",
+      "refundId": "re_3UT1xhEQmZqkfz2e1iOGPZce"
+    },
+    "refundPending": {
+      "orgId": "cmviattqg0043zdravvugwkrc",
+      "subscriptionId": "sub_1UT1xkEQmZqkfz2eKkBgPF5K",
+      "refundId": "re_3UT1xlEQmZqkfz2e1WlNiagS"
+    },
+    "refundFailure": {
+      "orgId": "cmviatts8004pzdradpiwnb4x",
+      "subscriptionId": "sub_1UT1xoEQmZqkfz2eYln4ag3J",
+      "refundId": "re_3UT1xoEQmZqkfz2e0XyQ2xcQ"
+    }
+  }
+}

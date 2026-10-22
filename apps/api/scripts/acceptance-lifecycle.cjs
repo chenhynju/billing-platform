@@ -70,4 +70,13 @@ module.exports=async({admin,db,service,stripeAdapter,fakeStripe,actor,call,produ
  check('financial export enforces verified organization boundary',(await call('foreign','org1',`revenue?from=${today}&to=${tomorrow}`)).status===403);
  charge.balance_transaction=null;const missing=await call('operator','org1',`revenue?from=${today}&to=${tomorrow}`);check('missing balance transaction leaves fee and net unknown',(await missing.json()).rows.some(r=>r.status==='UNSETTLED'&&r.feeMinor===null&&r.netMinor===null));
  const ownerChange=await call('owner','org1','changes/preview','POST',previewDto);check('tenant owner cannot submit platform subscription changes',ownerChange.status===403);
+ const late=await admin.billingOperation.create({data:{organizationId:'org1',key:'late-refund-'+suffix,kind:'REFUND',fingerprint:'synthetic',payload:{invoiceId:'invoice_fixture',amount:1000},externalId:'re_late_fail',status:'SUCCEEDED'}});
+ const oldRetrieve=fakeStripe.refunds.retrieve;fakeStripe.refunds.retrieve=async id=>id==='re_late_fail'?{id,status:'failed',amount:1000,currency:'usd'}:oldRetrieve(id);
+ charge.amount_refunded=0;await stripeAdapter.reconcile('org1');
+ check('EP05 initially successful refund later fails even when refunded balance returns to zero',(await admin.billingOperation.findUnique({where:{id:late.id}})).status==='FAILED');
+ check('EP05 asynchronous refund failure opens one operator alert',await admin.billingOperation.count({where:{organizationId:'org1',key:'alert:'+late.id,status:'PENDING'}})===1);
+ const oldList=fakeStripe.refunds.list;charge.amount_refunded=1000;fakeStripe.refunds.list=()=>page([{id:'re_pending_fixture',status:'pending',amount:1000,metadata:{}}]);await stripeAdapter.reconcile('org1');
+ check('EP05 pending refund does not count as confirmed money returned',(await admin.billingInvoice.findUnique({where:{externalId:'in_fixture'}})).amountRefunded===0);
+ fakeStripe.refunds.list=oldList;
+ fakeStripe.refunds.retrieve=oldRetrieve;
 };

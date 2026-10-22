@@ -1,4 +1,5 @@
-import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { BillingNotificationsService } from './billing-notifications.service';
 import { ConfigService } from '@nestjs/config';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { createHash, randomUUID } from 'node:crypto';
@@ -17,7 +18,7 @@ const ref=(v:any)=>typeof v==='string'?v:v?.id;
 export class BillingRecoveryService {
   private running=false;
   private readonly logger=new Logger(BillingRecoveryService.name);
-  constructor(private readonly prisma:PrismaService,private readonly stripe:StripeBillingService,private readonly paypal:PayPalBillingService,private readonly config:ConfigService){}
+  constructor(private readonly prisma:PrismaService,private readonly stripe:StripeBillingService,private readonly paypal:PayPalBillingService,private readonly config:ConfigService,@Optional() private readonly notifications?:BillingNotificationsService){}
 
   private provider(value:string):Provider{if(value!=='stripe'&&value!=='paypal')throw new BadRequestException('无效支付渠道');return value;}
   private snapshot(provider:Provider,event:any){
@@ -72,6 +73,8 @@ export class BillingRecoveryService {
     }
   }
   async retry(orgId:string,id:string,actor:{id:string;traceId:string}){
+    const email=await this.prisma.withOrg(orgId,tx=>tx.billingOperation.findFirst({where:{id,organizationId:orgId,kind:'BILLING_EMAIL'}}));
+    if(email&&this.notifications)return this.notifications.retry(orgId,id,actor);
     await this.prisma.withOrg(orgId,async tx=>{
       await tx.$executeRaw`SELECT id FROM org_organization WHERE id = ${orgId} FOR UPDATE`;
       const op=await tx.billingOperation.findFirst({where:{id,organizationId:orgId,kind:{in:['WEBHOOK','RECONCILE']}}});
@@ -88,6 +91,7 @@ export class BillingRecoveryService {
     return this.prisma.withOrg(orgId,tx=>tx.billingOperation.upsert({where:{organizationId_key:{organizationId:orgId,key}},create:{organizationId:orgId,key,kind:'RECONCILE',fingerprint:key,payload:{provider},nextAttemptAt:new Date()},update:{}}));
   }
   async flush(orgId:string,actor?:{id:string;traceId:string}){
+    if(this.notifications)await this.notifications.flush(orgId);
     if(actor)await this.prisma.withOrg(orgId,tx=>tx.operLog.create({data:{organizationId:orgId,actorId:actor.id,title:'人工触发计费恢复',action:'billing:recovery_flush',resourceType:'Organization',resourceId:orgId,traceId:actor.traceId,afterValue:{action:'PROCESS_DUE_TASKS'}}}));
     const rows=await this.prisma.withOrg(orgId,tx=>tx.billingOperation.findMany({where:{organizationId:orgId,kind:{in:['WEBHOOK','RECONCILE']},status:{in:['PENDING','UNKNOWN']},OR:[{nextAttemptAt:null},{nextAttemptAt:{lte:new Date()}}]},orderBy:{createdAt:'asc'},take:10}));
     for(const row of rows)await this.dispatch(orgId,row.id);
@@ -95,7 +99,7 @@ export class BillingRecoveryService {
   }
   async status(orgId:string){
     return this.prisma.withOrg(orgId,async tx=>({
-      operations:await tx.billingOperation.findMany({where:{organizationId:orgId,kind:{in:['WEBHOOK','RECONCILE','ALERT']}},orderBy:{createdAt:'desc'},take:100}),
+      operations:await tx.billingOperation.findMany({where:{organizationId:orgId,kind:{in:['WEBHOOK','RECONCILE','ALERT','BILLING_EMAIL']}},orderBy:{createdAt:'desc'},take:100}),
       openAlerts:await tx.billingOperation.count({where:{organizationId:orgId,kind:'ALERT',status:'PENDING'}}),
       workerEnabled:this.config.get('BILLING_RECOVERY_WORKER_ENABLED')==='true',
     }));

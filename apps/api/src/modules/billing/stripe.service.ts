@@ -1,4 +1,6 @@
 import { FixedTermBillingService } from './fixed-term.service';
+import { queueBillingEmail } from './billing-email';
+import { raiseBillingAlert } from './billing-alert';
 import { metersOf } from './pricing';
 import { CheckoutCoordinator } from './checkout-coordinator.service';
 import { BadRequestException, ConflictException, Injectable, ServiceUnavailableException } from '@nestjs/common';
@@ -180,9 +182,10 @@ export class StripeBillingService {
           const intent = await stripe.paymentIntents.retrieve(piId, { expand: ['latest_charge'] });
           const charge = intent.latest_charge;
           if (charge && typeof charge !== 'string') {
-            refunded += charge.amount_refunded;
-            if (charge.amount_refunded > 0) {
+            // Only terminal successful refunds count as money returned, including external refunds.
+            {
               for await (const remote of stripe.refunds.list({ payment_intent: piId, limit: 100 })) {
+                if(remote.status==='succeeded')refunded+=remote.amount;
                 const operationId = remote.metadata?.billingOperationId;
                 if (!operationId || remote.metadata?.organizationId !== orgId) continue;
                 await tx.billingOperation.updateMany({ where: { id: operationId, organizationId: orgId, kind: 'REFUND' }, data: { externalId: remote.id, status: remote.status === 'succeeded' ? 'SUCCEEDED' : remote.status === 'failed' ? 'FAILED' : remote.status === 'canceled' ? 'CANCELED' : 'PENDING', result: { refundId: remote.id, status: remote.status, amount: remote.amount, currency: remote.currency }, error: null } });
@@ -201,10 +204,12 @@ export class StripeBillingService {
       if(invoice.status==='open'&&invoice.amount_due>0&&(invoice.attempt_count??0)>0){
         const payload={invoiceId:invoice.id,amountDue:invoice.amount_due,currency:invoice.currency,attemptCount:invoice.attempt_count,nextPaymentAttempt:invoice.next_payment_attempt??null,hostedUrl:invoice.hosted_invoice_url};
         await tx.billingOperation.upsert({where:{organizationId_key:{organizationId:orgId,key:caseKey}},create:{organizationId:orgId,key:caseKey,kind:'DUNNING',fingerprint:invoice.id,payload,status:'PENDING'},update:{payload,status:'PENDING'}});
+        await queueBillingEmail(tx,orgId,invoice.id,'PAYMENT_FAILED');
         if(!existing||existing.status!=='PENDING')await tx.notice.create({data:{organizationId:orgId,title:'订阅付款失败，请更新支付方式',type:'NOTICE',content:'账单 '+(invoice.number??invoice.id)+' 未支付。请通过计费管理员提供的托管支付或Portal入口处理。渠道将按已配置策略重试。'}});
       }else if(existing&&existing.status==='PENDING'&&['paid','void','uncollectible'].includes(invoice.status??'')){
         await tx.billingOperation.update({where:{id:existing.id},data:{status:invoice.status==='paid'?'SUCCEEDED':'CANCELED',result:{state:invoice.status==='paid'?'RECOVERED':invoice.status}}});
         if(invoice.status==='paid')await tx.notice.create({data:{organizationId:orgId,title:'订阅付款已恢复',type:'NOTICE',content:'账单 '+(invoice.number??invoice.id)+' 已由支付渠道确认支付。'}});
+        if(invoice.status==='paid')await queueBillingEmail(tx,orgId,invoice.id,'PAYMENT_RECOVERED');
       }
 
     }
@@ -214,9 +219,11 @@ export class StripeBillingService {
       const status = promotion.active ? 'ACTIVE' : promotion.expires_at && promotion.expires_at * 1000 <= Date.now() ? 'EXPIRED' : promotion.max_redemptions && promotion.times_redeemed >= promotion.max_redemptions ? 'DEPLETED' : 'INACTIVE';
       await tx.billingCoupon.updateMany({ where: { id: coupon.id, organizationId: orgId }, data: { status, timesRedeemed: promotion.times_redeemed } });
     }
-    const pending = await tx.billingOperation.findMany({ where: { organizationId: orgId, kind: 'REFUND', status: { in: ['PENDING', 'UNKNOWN'] }, externalId: { not: null } } });
+    // A card refund can initially succeed and later fail; refunded balance can return to zero.
+    const pending = await tx.billingOperation.findMany({ where: { organizationId: orgId, kind: 'REFUND', status: { in: ['PENDING', 'UNKNOWN', 'SUCCEEDED', 'FAILED'] }, externalId: { not: null } } });
     for (const op of pending) {
       const remote = await stripe.refunds.retrieve(op.externalId!);
       await tx.billingOperation.update({ where: { id: op.id, organizationId: orgId }, data: { status: remote.status === 'succeeded' ? 'SUCCEEDED' : remote.status === 'failed' ? 'FAILED' : remote.status === 'canceled' ? 'CANCELED' : 'PENDING', result: { refundId: remote.id, status: remote.status, amount: remote.amount, currency: remote.currency } } });
+      if(remote.status==='failed')await raiseBillingAlert(tx,orgId,op.id,'REFUND_FAILED');
     }
   }}

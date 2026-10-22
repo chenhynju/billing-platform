@@ -515,6 +515,18 @@
       "pass": true
     },
     {
+      "name": "EP05 initially successful refund later fails even when refunded balance returns to zero",
+      "pass": true
+    },
+    {
+      "name": "EP05 asynchronous refund failure opens one operator alert",
+      "pass": true
+    },
+    {
+      "name": "EP05 pending refund does not count as confirmed money returned",
+      "pass": true
+    },
+    {
       "name": "FT01 owner cannot configure fixed-term tiers",
       "pass": true
     },
@@ -728,6 +740,66 @@
     },
     {
       "name": "MR06 repeated failure does not duplicate source alerts",
+      "pass": true
+    },
+    {
+      "name": "EP01 transactional dunning email deduplicates invoice and verified recipient",
+      "pass": true
+    },
+    {
+      "name": "EP02 disabled email worker cannot send",
+      "pass": true
+    },
+    {
+      "name": "EP02 eight failures stop retrying and retain one sanitized alert",
+      "pass": true
+    },
+    {
+      "name": "EP02 exhausted mail job cannot send automatically again",
+      "pass": true
+    },
+    {
+      "name": "EP03 authorized retry reuses provider idempotency key and closes alert",
+      "pass": true
+    },
+    {
+      "name": "EP02 accepted email replay cannot resend",
+      "pass": true
+    },
+    {
+      "name": "EP03 accepted email records provider acceptance rather than delivery",
+      "pass": true
+    },
+    {
+      "name": "EP02 old mail cannot exceed provider idempotency window",
+      "pass": true
+    },
+    {
+      "name": "EP02 console fallback is not marked as delivered or accepted",
+      "pass": true
+    },
+    {
+      "name": "EP03 payment recovery cancels unsent stale dunning",
+      "pass": true
+    },
+    {
+      "name": "EP03 recovery notice has a separate once-only intent",
+      "pass": true
+    },
+    {
+      "name": "EP02 stale mail worker cannot finalize after losing lease",
+      "pass": true
+    },
+    {
+      "name": "EP04 foreign organization cannot read mail jobs",
+      "pass": true
+    },
+    {
+      "name": "EP02 concurrent mail workers acquire only one durable lease",
+      "pass": true
+    },
+    {
+      "name": "EP03 non-allowlisted recipient never reaches mail provider",
       "pass": true
     }
   ]

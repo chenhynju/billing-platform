@@ -1,0 +1,12 @@
+{
+  "environment": "sandbox",
+  "provider": "Resend",
+  "confirmationSource": "User explicitly confirmed both messages Delivered in provider dashboard in this chat",
+  "confirmationDate": "2026-10-23",
+  "messages": [
+    { "event": "PAYMENT_FAILED", "providerId": "01a15f47-bfdd-7693-825f-3956d9dad8d1", "acceptedByApi": true, "deliveredConfirmedByUser": true },
+    { "event": "PAYMENT_RECOVERED", "providerId": "01a15f4b-697b-7c46-b1ff-84dbeeedf6ed", "acceptedByApi": true, "deliveredConfirmedByUser": true }
+  ],
+  "automatedDeliveryLookup": { "status": "blocked", "httpStatus": 401 },
+  "automaticMailEnabled": false
+}

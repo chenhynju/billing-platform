@@ -1,0 +1,23 @@
+{
+  "verifiedDate": "2026-10-23",
+  "environment": "sandbox",
+  "destination": "43.130.127.57",
+  "source": "170.106.161.82",
+  "dns": { "resolver": "1.1.1.1", "address": "43.130.127.57", "ttlSeconds": 300 },
+  "publicReady": { "status": "ok", "database": "up", "redis": "up" },
+  "sourceApi": "stopped",
+  "destinationApi": "healthy",
+  "destinationDisk": { "usedPercent": 28, "availableGB": 41 },
+  "frozenRestore": {
+    "status": "passed",
+    "tableCount": 45,
+    "allTableDigestsMatch": true,
+    "dumpSha256": "b5b29d8d01e051b0627080f72a6d3eefac3f27bb254cb43304b13a282787ec77"
+  },
+  "businessChecks": {
+    "verifiedAt": "2026-10-22T16:33:52.569Z",
+    "scope": "Restored destination before worker activation and DNS cutover",
+    "passed": ["database and Redis ready", "restored admin login", "tenant financial access", "non-bypass role and unscoped RLS denial", "original upload byte digest", "foreign organization download rejected"]
+  },
+  "limits": ["Live disabled", "automatic mail disabled after authorized test", "old rollback data retained", "offsite automated backup not completed", "bank payout not verified"]
+}
