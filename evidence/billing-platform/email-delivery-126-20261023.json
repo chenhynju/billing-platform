@@ -1,0 +1,14 @@
+{
+  "environment": "sandbox",
+  "provider": "Resend",
+  "id": "01a164be-e0de-7341-8b51-98f5e820e749",
+  "recipient": "chenhy_nju@126.com",
+  "accepted": true,
+  "acceptedAt": "2026-10-22T17:53:13.509Z",
+  "deliveryLookupHttpStatus": 401,
+  "delivered": null,
+  "recipientConfirmedReceived": true,
+  "confirmationSource": "User confirmed receipt in their 126 mailbox in this chat on 2026-10-23",
+  "checkedAt": "2026-10-22T17:53:13.606Z",
+  "boundary": "Provider accepted one authorized sandbox test email and recipient confirmed receipt. Automatic provider delivery verification remains blocked by HTTP 401; recipient confirmation is recorded separately."
+}

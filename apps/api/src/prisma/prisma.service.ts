@@ -6,6 +6,13 @@ export type TxClient = Parameters<Parameters<PrismaClient['$transaction']>[0]>[0
 
 @Injectable()
 export class PrismaService extends PrismaClient implements OnModuleInit, OnModuleDestroy {
+  /** Exact receipt lookup for an already signature-verified mail callback; SELECT policy only. */
+  async withEmailReceiptLookup<T>(receiptId:string,fn:(tx:TxClient)=>Promise<T>):Promise<T>{
+    return this.$transaction(async tx=>{
+      await tx.$executeRaw`SELECT set_config('app.email_receipt_lookup', ${receiptId}, true)`;
+      return fn(tx);
+    });
+  }
   private readonly logger = new Logger(PrismaService.name);
 
   async onModuleInit() {

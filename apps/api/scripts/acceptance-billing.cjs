@@ -333,6 +333,7 @@ async function main() {
     await require('./acceptance-fixed-term.cjs')({admin,db,service,stripeAdapter,fakeStripe,actor,call,check});
     await require('./acceptance-recovery.cjs')({admin,db,stripeAdapter,fakeStripe,actor,call,check});
     await require('./acceptance-notifications.cjs')({admin,db,actor,check});
+    await require('./acceptance-email-delivery.cjs')({admin,db,check});
     mkdirSync(evidenceDir,{recursive:true});writeFileSync(path.join(evidenceDir,'postgres-http-acceptance.json'),JSON.stringify({status:'passed',environment:`isolated Postgres ${pgPort} + HTTP ${apiPort} + non-bypass RLS role + Stripe fixture (no external payment)`,checks},null,2));
     console.log(`${checks.length}/${checks.length} isolated acceptance checks passed`);
     if(process.argv.includes('--serve')){console.log('Synthetic fixture API remains available at http://localhost:'+apiPort+'; Ctrl+C to stop.');await new Promise(resolve=>process.once('SIGINT',resolve));}

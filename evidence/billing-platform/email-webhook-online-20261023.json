@@ -1,0 +1,19 @@
+{
+  "environment": "sandbox",
+  "image": "billing-platform-api:sandbox-email-v7",
+  "destination": "43.130.127.57",
+  "health": { "api": "healthy", "database": "up", "redis": "up" },
+  "unsignedCallbackHttpStatus": 401,
+  "operationId": "cmvkgzazm0002120a592p27v4",
+  "providerId": "01a16704-72e9-79bb-9505-1f42ac26d0b0",
+  "result": {
+    "state": "PROVIDER_ACCEPTED",
+    "provider": "resend",
+    "deliveryState": "DELIVERED",
+    "deliveryEventId": "msg_3L52fmj4JpBtuRe9Nf9FVlEwfex",
+    "deliveryOccurredAt": "2026-10-23T04:28:32.712Z"
+  },
+  "basis": "One authorized real Resend sandbox probe to user-designated 126 mailbox; signed provider callback verified by deployed SDK, persisted in tenant-scoped transaction, then read back. No synthetic callback was sent to production endpoint.",
+  "tests": { "apiUnitPassed": 52, "isolatedDatabaseHttpPassed": 208 },
+  "limits": ["Real bounced and complained delivery scenarios not exercised", "Resend sending key remains sending-only; GET email still requires different permissions", "Full browser acceptance remains blocked by repeated browser control timeouts"]
+}

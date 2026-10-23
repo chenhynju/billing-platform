@@ -801,6 +801,38 @@
     {
       "name": "EP03 non-allowlisted recipient never reaches mail provider",
       "pass": true
+    },
+    {
+      "name": "email delivery maps provider receipt instead of forged organization",
+      "pass": true
+    },
+    {
+      "name": "email duplicate provider event is idempotent",
+      "pass": true
+    },
+    {
+      "name": "email conflicting event identifier is rejected",
+      "pass": true
+    },
+    {
+      "name": "late sent event cannot downgrade confirmed delivery",
+      "pass": true
+    },
+    {
+      "name": "email bounce is retained separately from successful send and raises alert",
+      "pass": true
+    },
+    {
+      "name": "email callback stores no recipient or body",
+      "pass": true
+    },
+    {
+      "name": "foreign tenant cannot read email event",
+      "pass": true
+    },
+    {
+      "name": "unmapped early callback asks provider to retry rather than losing event",
+      "pass": true
     }
   ]
 }
