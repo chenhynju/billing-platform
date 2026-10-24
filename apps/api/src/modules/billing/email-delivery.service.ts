@@ -15,6 +15,10 @@ export class EmailDeliveryService {
     if(typeof emailId!=='string'||!emailId||!Number.isFinite(time.getTime()))throw new BadRequestException('邮件事件缺少有效标识或时间');
     // Resolve only a known provider receipt; never use organization IDs from callback data.
     const matches=await this.prisma.withEmailReceiptLookup(emailId,tx=>tx.billingOperation.findMany({where:{kind:'BILLING_EMAIL',externalId:emailId},select:{id:true,organizationId:true},take:2}));
+    const tags=event?.data?.tags;
+    const app=Array.isArray(tags)?tags.find((t:any)=>t?.name==='app')?.value:tags?.app;
+    // Existing billing receipts always win. Unknown untagged events retain retry semantics.
+    if(matches.length===0&&['collabspace','portfolio'].includes(app))return {received:true,ignored:true};
     if(matches.length!==1)throw new ServiceUnavailableException('邮件任务尚未关联或需人工复核');
     const mapped=matches[0];
     return this.prisma.withOrg(mapped.organizationId,async tx=>{

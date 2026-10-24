@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "environment": "isolated Postgres 5559 + HTTP 3024 + non-bypass RLS role + Stripe fixture (no external payment)",
+  "environment": "isolated Postgres 5573 + HTTP 3454 + non-bypass RLS role + Stripe fixture (no external payment)",
   "checks": [
     {
       "name": "initial migration deploys successfully to a fresh isolated database",
@@ -832,6 +832,14 @@
     },
     {
       "name": "unmapped early callback asks provider to retry rather than losing event",
+      "pass": true
+    },
+    {
+      "name": "unmapped signed collabspace receipt is ignored",
+      "pass": true
+    },
+    {
+      "name": "unmapped signed portfolio receipt is ignored",
       "pass": true
     }
   ]

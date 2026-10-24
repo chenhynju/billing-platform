@@ -32,7 +32,7 @@ export class MailService {
     const sandbox=this.config.get('ALLOW_LIVE_BILLING')!=='true';
     const subject=(sandbox?'【沙箱演练】':'')+(recovered?'【Billing Platform】订阅付款已恢复':'【Billing Platform】订阅付款失败');
     const text=`${recovered?'支付渠道已确认账单付款，订阅状态已同步。':'支付渠道报告账单未付，请联系平台计费管理员更新支付方式或补缴。'}\n账单编号：${invoiceId}\n请勿回复邮件提供银行卡或密码。`;
-    const {data,error}=await this.resend.emails.send({from:this.from,to,subject,text},{idempotencyKey});
+    const {data,error}=await this.resend.emails.send({from:this.from,to,subject,text,tags:[{name:'app',value:'billandcharge'},{name:'module',value:'billing_email'}]},{idempotencyKey});
     if(error||!data?.id)throw new Error('计费邮件渠道未确认受理');
     return {provider:'resend',id:data.id};
   }
@@ -92,6 +92,7 @@ export class MailService {
       to,
       subject,
       html,
+      tags: [{name:'app',value:'billandcharge'},{name:'module',value:'notification'}],
     });
     if (error) {
       this.logger.error(`Resend 发信失败: ${JSON.stringify(error)}`);
