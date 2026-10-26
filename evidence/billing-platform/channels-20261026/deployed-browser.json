@@ -1,0 +1,43 @@
+{
+  "status": "passed",
+  "deploymentId": "dpl_CmbrMeGwWdsTjpHqLa1Lb6Rqetuy",
+  "at": "2026-10-26T10:11:24.152Z",
+  "checks": [
+    {
+      "name": "正式域名管理员登录和新配置页",
+      "pass": true
+    },
+    {
+      "name": "Stripe已导入加密保险库版本1",
+      "pass": true
+    },
+    {
+      "name": "Stripe参数默认密码类型",
+      "pass": true
+    },
+    {
+      "name": "未复验密码时拒绝显示参数",
+      "pass": true
+    },
+    {
+      "name": "松开眼睛按钮后仍为密码类型",
+      "pass": true
+    },
+    {
+      "name": "PayPal配置表单与正式回调地址",
+      "pass": true
+    },
+    {
+      "name": "微信直连表单与帮助可访问",
+      "pass": true
+    },
+    {
+      "name": "支付宝直连表单与帮助可访问",
+      "pass": true
+    },
+    {
+      "name": "直连页面加载且无套餐时禁止创建付款",
+      "pass": true
+    }
+  ]
+}

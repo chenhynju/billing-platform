@@ -1,0 +1,15 @@
+{
+  "status": "passed",
+  "apiImage": "billing-platform-api:sandbox-channels-v9",
+  "baseImage": "billing-platform-api:sandbox-mail-router-v8",
+  "moduleGraphReadableAsRuntimeUser": true,
+  "database": "up",
+  "redis": "up",
+  "containerHealth": "healthy",
+  "liveBilling": false,
+  "nativeLiveBilling": false,
+  "stripeVaultAuthenticatedRead": true,
+  "paypalVaultOAuthAndPlanRead": true,
+  "newPayments": 0,
+  "rollbackPreserved": true
+}

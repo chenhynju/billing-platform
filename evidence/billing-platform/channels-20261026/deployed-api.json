@@ -1,0 +1,69 @@
+{
+  "status": "passed",
+  "environment": "deployed sandbox HTTPS; no new payment, refund or email",
+  "apiImage": "sandbox-channels-v9",
+  "sourceCommit": "0a8f3c8",
+  "at": "2026-10-26T10:02:54.763Z",
+  "checks": [
+    {
+      "name": "public HTTPS API ready with database and Redis",
+      "pass": true
+    },
+    {
+      "name": "unauthenticated merchant configuration denied",
+      "pass": true
+    },
+    {
+      "name": "existing sandbox administrator login",
+      "pass": true
+    },
+    {
+      "name": "vault initialized and four channel metadata routes available",
+      "pass": true
+    },
+    {
+      "name": "channel metadata is non-cacheable and contains no values",
+      "pass": true
+    },
+    {
+      "name": "existing Stripe remains test mode",
+      "pass": true
+    },
+    {
+      "name": "existing PayPal remains sandbox",
+      "pass": true
+    },
+    {
+      "name": "stripe existing credentials imported without changing merchant",
+      "pass": true
+    },
+    {
+      "name": "paypal existing credentials imported without changing merchant",
+      "pass": true
+    },
+    {
+      "name": "Stripe and PayPal now use encrypted vault",
+      "pass": true
+    },
+    {
+      "name": "channel mode enabled state and currency preserved",
+      "pass": true
+    },
+    {
+      "name": "native order table available without creating a payment",
+      "pass": true
+    },
+    {
+      "name": "existing billing snapshot remains readable",
+      "pass": true
+    },
+    {
+      "name": "Stripe unsigned callback rejected",
+      "pass": true
+    },
+    {
+      "name": "Resend unsigned callback rejected",
+      "pass": true
+    }
+  ]
+}

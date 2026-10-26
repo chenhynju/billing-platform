@@ -29,7 +29,7 @@ COPY --from=build /repo/apps/api/package.json ./apps/api/package.json
 COPY --from=build /repo/apps/api/tsconfig*.json ./apps/api/
 # Source archives may be extracted under umask 077. Runtime app must still read
 # migration SQL and maintenance scripts; these directories contain source only.
-RUN chmod -R a+rX ./apps/api/prisma ./apps/api/scripts \
+RUN chmod -R a+rX ./apps/api/dist ./apps/api/prisma ./apps/api/scripts \
  && mkdir -p /data/uploads && chown app:app /data/uploads
 USER app
 EXPOSE 3001
