@@ -30,7 +30,7 @@
 
 本地隔离数据库+Next页面已验证Owner没有菜单且直接输入/billing仍被拒绝；平台管理员可见修复；固定期限客户Portal按钮禁用，购买模式显示一次付款90天不续费；恢复任务按钮数量为1。截图在[浏览器证据目录](../evidence/billing-platform/browser-20261026/)。
 
-**发布边界：Vercel当前本机令牌返回403 forbidden。用户已打开有权限的控制台，但这不等于命令行令牌有效；修复尚未发布，不能声称线上缺陷已消失。已准备私密令牌文件，等待用户完成限时团队授权。**
+**发布完成：用户提供限时团队令牌后，前端修复已发布为dpl_89Ekoo7KpmaV5k7uyV5ZUuwR3Zb9，正式域名billing.purelamp.uk已指向新部署。真实浏览器6项复验全部通过：单恢复面板、PayPal的Stripe Portal禁用、客户数据隔离、Stripe周期订阅Portal可用、管理提示正确、切页清理旧提示。源代码为d04e21d；后端未更新，Live未启用。见[发布证据](../evidence/billing-platform/frontend-release-20261026.json)。**
 
 ## PayPal真实生命周期
 
@@ -44,6 +44,10 @@
 
 PayPal真实续费失败/补缴尚未验证。新增单测覆盖SUSPENDED撤权、ACTIVE但存在欠费仍不可恢复、欠费清零才恢复；替身不能证明真实渠道失败。官方生命周期接口见[PayPal订阅参考](https://developer.paypal.com/api/subscriptions/v1)。
 
+## 发布注意事项
+
+使用部署API上传受控源码时，需要显式携带monorepo根目录及允许构建使用根目录外文件的设置，并提供gitMetadata.rootDirectory=apps/web。发布初期曾发生安装锁文件/根目录识别失败，失败部署没有接管域名；修正后锁文件、pnpm和Next版本均被正确识别。上传范围仅前端源码、根构建清单与锁文件，未包含私密配置或测试数据库。
+
 ## 可复现命令
 
 API目录：`node --test tests/*.test.cjs`、`node scripts/acceptance-billing.cjs`。
@@ -54,7 +58,7 @@ Web目录：`node --test tests/*.test.cjs`；设置NEXT_LOCAL_BUILD=true、NEXT_
 
 ## 待完成
 
-- 授权后发布前端修复，并复验线上按钮/重复面板/提示。
+- 本轮前端发布和对应线上修复复验已完成；以下仍是独立后续范围。
 - 更大计量规模、批量出账、长时间稳定性与真实服务/数据库故障演练。
 - PayPal真实续费拒付与补缴、完整年付等专项渠道场景。
 - Live、银行结算、Pulse接入仍按生产备忘录执行。

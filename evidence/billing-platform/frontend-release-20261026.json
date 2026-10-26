@@ -1,0 +1,41 @@
+{
+  "date": "2026-10-26",
+  "environment": "deployed sandbox frontend",
+  "sourceCommit": "d04e21d",
+  "deploymentId": "dpl_89Ekoo7KpmaV5k7uyV5ZUuwR3Zb9",
+  "deploymentUrl": "https://billing-platform-ly8o881zf-purelamp.vercel.app",
+  "domain": "https://billing.purelamp.uk",
+  "state": "READY",
+  "domainPointsToNewDeployment": true,
+  "checks": [
+    {
+      "name": "single recovery panel on deployed domain",
+      "pass": true
+    },
+    {
+      "name": "PayPal customer cannot invoke Stripe Portal",
+      "pass": true
+    },
+    {
+      "name": "cancelled PayPal state visible without Stripe tenant subscription",
+      "pass": true
+    },
+    {
+      "name": "active Stripe recurring subscription can open Portal",
+      "pass": true
+    },
+    {
+      "name": "Portal result is labelled subscription management rather than checkout",
+      "pass": true
+    },
+    {
+      "name": "previous operation notice clears after tab change",
+      "pass": true
+    }
+  ],
+  "scope": "Real browser login and UI interactions on final domain. Only frontend deployed; no new payment or Live enablement.",
+  "limits": [
+    "Real PayPal renewal decline/settlement still not exercised",
+    "Large-scale load and long-running stability still not verified"
+  ]
+}
