@@ -23,6 +23,7 @@ module.exports=async({admin,db,stripeAdapter,fakeStripe,actor,call,check})=>{
  check('MR04 competing workers perform one recovery',reads===2&&(await admin.billingOperation.findUnique({where:{id:op.id}})).status==='SUCCEEDED');
  check('MR06 successful recovery closes the original alert',await admin.billingOperation.count({where:{organizationId:orgId,kind:'ALERT',status:'SUCCEEDED'}})===1&&await admin.billingEvent.count({where:{organizationId:orgId,processed:true}})===1);
  const before=reads;check('MR04 processed event replay has no side effect',(await deliver(event)).data.duplicate&&reads===before);
+ const storm=await Promise.all(Array.from({length:20},()=>deliver(event)));check('MR04 twenty concurrent signed replays preserve one receipt and no provider calls',storm.every(r=>r.data.duplicate)&&reads===before&&await admin.billingOperation.count({where:{organizationId:orgId,key:'webhook:stripe:'+event.id}})===1);
  fail=true;await deliver({...event,id:event.id+'_exhausted'});op=await admin.billingOperation.findFirst({where:{organizationId:orgId,kind:'WEBHOOK',status:'UNKNOWN'}});
  await admin.billingOperation.update({where:{id:op.id},data:{attempts:8,nextAttemptAt:new Date(Date.now()-1)}});const prior=reads;await recovery.dispatch(orgId,op.id);
  check('MR04 retry limit requires manual review without another provider call',reads===prior&&(await admin.billingOperation.findUnique({where:{id:op.id}})).status==='FAILED');

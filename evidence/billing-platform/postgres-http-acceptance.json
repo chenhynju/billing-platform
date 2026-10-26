@@ -1,6 +1,6 @@
 {
   "status": "passed",
-  "environment": "isolated Postgres 5573 + HTTP 3454 + non-bypass RLS role + Stripe fixture (no external payment)",
+  "environment": "isolated Postgres 5559 + HTTP 3024 + non-bypass RLS role + Stripe fixture (no external payment)",
   "checks": [
     {
       "name": "initial migration deploys successfully to a fresh isolated database",
@@ -692,6 +692,10 @@
     },
     {
       "name": "MR04 processed event replay has no side effect",
+      "pass": true
+    },
+    {
+      "name": "MR04 twenty concurrent signed replays preserve one receipt and no provider calls",
       "pass": true
     },
     {

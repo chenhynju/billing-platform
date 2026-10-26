@@ -56,8 +56,8 @@ export default function BillingPage() {
       const response = await api[method]('/admin/billing/' + path, body);
       if (!active.current) return;
       const result = response.data;
-      setNotice(result.url ? '收银台已创建，请把链接交给客户完成支付；权益以签名事件确认。' : '操作已保存。渠道提交、支付完成及退款成功分别显示。');
-      if (result.url) setDetail({ checkoutUrl: result.url, sessionId: result.sessionId, trialDaysApplied:result.trialDaysApplied, purchasedSeats:result.seats });
+      setNotice(result.url ? (path === 'portal' ? 'Stripe订阅管理入口已创建；此操作不会新建付款。' : '收银台已创建，请把链接交给客户完成支付；权益以签名事件确认。') : '操作已保存。渠道提交、支付完成及退款成功分别显示。');
+      if (result.url) setDetail({ ...(path === 'portal' ? { portalUrl: result.url } : { checkoutUrl: result.url }), sessionId: result.sessionId, trialDaysApplied:result.trialDaysApplied, purchasedSeats:result.seats });
       setModal(null); await refresh();
     } catch (e) { if (active.current) setError(message(e)); }
     finally { if (active.current) setBusy(false); }
@@ -98,16 +98,15 @@ export default function BillingPage() {
       <Stat icon={<FileText size={18} />} name="待支付账单" value={String(data.invoices.filter((i: Row) => i.status === 'open').length)} hint="支持主动对账恢复" />
       <Stat icon={<Activity size={18} />} name="待确认操作" value={String(data.operations.filter((o: Row) => ['PENDING', 'UNKNOWN'].includes(o.status)).length)} hint="保留原操作，不重复创建" />
     </div>
-    <div className="flex gap-1 overflow-x-auto border-b border-slate-200" role="tablist" aria-label="计费功能">{tabs.map(t => <button role="tab" aria-selected={t === tab} key={t} onClick={() => setTab(t)} className={`px-4 py-3 text-sm whitespace-nowrap border-b-2 ${t === tab ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{t}</button>)}</div>
+    <div className="flex gap-1 overflow-x-auto border-b border-slate-200" role="tablist" aria-label="计费功能">{tabs.map(t => <button role="tab" aria-selected={t === tab} key={t} onClick={() => { setTab(t); setError(''); setNotice(''); }} className={`px-4 py-3 text-sm whitespace-nowrap border-b-2 ${t === tab ? 'border-blue-600 text-blue-700 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>{t}</button>)}</div>
     {error && <div role="alert" className="p-4 rounded-lg bg-red-50 text-sm text-red-700">{error}</div>}
     {notice && <div role="status" className="p-4 rounded-lg bg-emerald-50 text-sm text-emerald-800">{notice}</div>}
     {loading || snapshotOrg!==orgId ? <Empty text="正在加载计费数据…" /> : <Card className="overflow-hidden">
       <div className="p-5 flex flex-wrap justify-between items-center border-b border-slate-100 gap-3"><div><h2 className="font-semibold text-slate-900">{tab}</h2><p className="text-xs text-slate-500 mt-1">{tab === '套餐配置' ? '草稿 → Stripe 价格校验 → 发布 → 归档；历史订阅保留原配置' : tab === '权益目录' ? '建立可跨套餐复用的服务权益；定义保存后语义固定' : tab === '权益矩阵' ? '选择版本比较价格与服务范围；草稿不会授予客户权益' : `${orgName} · 金额以货币最小单位存储，状态以渠道确认结果为准`}</p></div>
         {tab === '套餐配置' && <Button onClick={() => open('plan')}><Plus size={14} />新建套餐版本</Button>}
-        {tab === '客户订阅' && <div className="flex gap-2"><Button variant="secondary" disabled={busy || !config?.enabled} onClick={() => action('portal')}>管理现有订阅</Button><Button disabled={busy || !config?.enabled} onClick={() => open('checkout')}>为客户创建订阅链接<ArrowUpRight size={14} /></Button></div>}
+        {tab === '客户订阅' && <div className="flex gap-2"><Button variant="secondary" disabled={busy || !config?.enabled || !data.subscriptions.some((s:Row)=>s.provider==='stripe'&&['ACTIVE','PAST_DUE'].includes(s.status))} onClick={() => action('portal')}>管理现有Stripe订阅</Button><Button disabled={busy || !config?.enabled} onClick={() => open('checkout')}>创建Stripe订阅链接<ArrowUpRight size={14} /></Button></div>}
         {tab === '优惠券' && <Button disabled={busy || !config?.enabled} onClick={() => open('coupon')}><TicketPercent size={14} />创建优惠券</Button>}
         {tab === '用量计费' && <Button disabled={busy || !config?.enabled} onClick={() => open('usage')}>登记用量</Button>}
-        {tab === '恢复与告警' && <BillingRecovery key={orgId} operations={data.operations} refresh={refresh}/>}
       {tab === '事件与对账' && <Button disabled={busy || !config?.enabled} onClick={() => action('reconcile')}>{busy ? '正在对账…' : '同步 Stripe 当前状态'}</Button>}
       </div>
       {tab === 'PayPal订阅' && <PayPalBilling key={orgId} plans={plans} refresh={refresh}/>}
@@ -136,7 +135,7 @@ export default function BillingPage() {
         <div className="flex justify-end gap-2 pt-2"><Button type="button" variant="secondary" disabled={busy} onClick={() => setModal(null)}>取消</Button><Button disabled={busy}>{busy ? '处理中…' : modal === 'plan' ? '保存草稿' : '确认提交'}</Button></div>
       </form>
     </Modal>
-    <Modal open={detail !== null} onClose={() => setDetail(null)} title="计费记录详情" wide><pre className="text-xs bg-slate-50 p-4 rounded-lg overflow-auto whitespace-pre-wrap">{JSON.stringify(detail, null, 2)}</pre>{detail?.checkoutUrl && <a className="block mt-4 text-blue-600 underline" href={detail.checkoutUrl} target="_blank" rel="noreferrer">打开 Stripe 托管收银台</a>}</Modal>
+    <Modal open={detail !== null} onClose={() => setDetail(null)} title="计费记录详情" wide><pre className="text-xs bg-slate-50 p-4 rounded-lg overflow-auto whitespace-pre-wrap">{JSON.stringify(detail, null, 2)}</pre>{detail?.checkoutUrl && <a className="block mt-4 text-blue-600 underline" href={detail.checkoutUrl} target="_blank" rel="noreferrer">打开 Stripe 托管收银台</a>}{detail?.portalUrl && <a className="block mt-4 text-blue-600 underline" href={detail.portalUrl} target="_blank" rel="noreferrer">打开Stripe订阅管理</a>}</Modal>
   </div>;
 }
 function DraftField({ label, name, draft, setDraft, type = 'text' }: { label: string; name: string; draft: Row; setDraft: (v: Row) => void; type?: string }) { return <Field label={label}><Input required type={type} min={type === 'number' ? 1 : undefined} value={draft[name] ?? ''} onChange={e => setDraft({ ...draft, [name]: e.target.value })} /></Field>; }

@@ -1,0 +1,14 @@
+{
+  "date": "2026-10-26",
+  "environment": "PayPal Sandbox on deployed billing API",
+  "subscriptionId": "I-UTPDWV6WJ394",
+  "organizationId": "cmvfmu04o000y7dhwri05ruj5",
+  "basis": "Official Sandbox suspend/activate/cancel APIs; local state read only after real public webhook processing. No fabricated webhook, manual reconciliation or direct entitlement updates.",
+  "observations": [
+    { "phase": "baseline", "providerStatus": "ACTIVE", "localStatus": "ACTIVE", "planCode": "SANDBOX_FIXED" },
+    { "phase": "suspended callback settled", "providerStatus": "SUSPENDED", "localStatus": "PAST_DUE", "planCode": "FREE", "eventId": "WH-3U521522SP283434C-23R05229R55320011", "eventType": "BILLING.SUBSCRIPTION.SUSPENDED", "processed": true },
+    { "phase": "activated callback settled", "providerStatus": "ACTIVE", "localStatus": "ACTIVE", "planCode": "SANDBOX_FIXED", "eventId": "WH-2AX276218X7718128-4CU64464BJ8915330", "eventType": "BILLING.SUBSCRIPTION.ACTIVATED", "processed": true },
+    { "phase": "cancelled callback settled", "providerStatus": "CANCELLED", "localStatus": "CANCELED", "planCode": "FREE", "eventId": "WH-8AD55232KT9006805-31986857CU753964C", "eventType": "BILLING.SUBSCRIPTION.CANCELLED", "processed": true }
+  ],
+  "limits": ["Original sandbox subscription is now cancelled and cannot simply be reactivated; a new approved subscription is needed for future renewals", "Real renewal payment failure and debt settlement not exercised; outstanding-balance gating covered by unit test", "No new payment or Live operation executed"]
+}

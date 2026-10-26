@@ -1,5 +1,7 @@
 # Billing Platform
 
+生产启用步骤、代码工作与商户/银行办理分工见[生产启用备忘录](docs/PRODUCTION-READINESS-MEMO.md)。该文件每次修改须在末尾追加时间、版本和修改原因。
+
 支付与订阅计费系统，面向平台后台开发、运营和财务人员。继承 TeamSpace 的 NestJS、Next.js、Prisma、组织权限与审计底座，独立仓库开发。
 
 ## 产品边界
