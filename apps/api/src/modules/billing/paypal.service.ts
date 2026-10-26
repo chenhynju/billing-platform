@@ -1,3 +1,5 @@
+import { ChannelConfigService } from './channel-config.service';
+import { Optional } from '@nestjs/common';
 import { BadRequestException, ConflictException, Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Prisma } from '@prisma/client';
@@ -7,18 +9,22 @@ import { CheckoutCoordinator } from './checkout-coordinator.service';
 
 @Injectable()
 export class PayPalBillingService {
+  private setting<T=any>(name:string,fallback?:T):T { return this.channelConfig ? this.channelConfig.get<T>(name,fallback) : (fallback===undefined?this.config.get<T>(name):this.config.get<T>(name,fallback)) as T; }
   private token?: { value: string; until: number };
-  constructor(private readonly config: ConfigService, private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly checkouts: CheckoutCoordinator) {}
-  configuration() { return {enabled:!!(this.config.get('PAYPAL_CLIENT_ID')&&this.config.get('PAYPAL_CLIENT_SECRET')&&this.config.get('PAYPAL_WEBHOOK_ID')),mode:this.config.get('PAYPAL_ENV','sandbox'),currency:this.config.get('PAYPAL_CURRENCY','USD')}; }
+  private tokenIdentity = "";
+  constructor(private readonly config: ConfigService, private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly checkouts: CheckoutCoordinator, @Optional() private readonly channelConfig?: ChannelConfigService) {}
+  configuration() { return {enabled:!!(this.setting('PAYPAL_CLIENT_ID')&&this.setting('PAYPAL_CLIENT_SECRET')&&this.setting('PAYPAL_WEBHOOK_ID')),mode:this.setting('PAYPAL_ENV','sandbox'),currency:this.setting('PAYPAL_CURRENCY','USD')}; }
   base() {
-    const mode=this.config.get('PAYPAL_ENV','sandbox');
+    const mode=this.setting<string>('PAYPAL_ENV','sandbox');
     if(!['sandbox','live'].includes(mode))throw new ServiceUnavailableException('PAYPAL_ENV 必须为 sandbox 或 live');
-    if(mode==='live'&&this.config.get('ALLOW_LIVE_BILLING')!=='true')throw new ServiceUnavailableException('真实扣款未启用，请使用PayPal sandbox');
-    return this.config.get('PAYPAL_ENV')==='live'?'https://api-m.paypal.com':'https://api-m.sandbox.paypal.com'; }
-  map(): Record<string,{monthly?:string;yearly?:string}> { try{return JSON.parse(this.config.get('PAYPAL_PLAN_MAP')||'{}');}catch{throw new ServiceUnavailableException('PAYPAL_PLAN_MAP 无效');} }
+    if(mode==='live'&&this.setting('ALLOW_LIVE_BILLING')!=='true')throw new ServiceUnavailableException('真实扣款未启用，请使用PayPal sandbox');
+    return this.setting('PAYPAL_ENV')==='live'?'https://api-m.paypal.com':'https://api-m.sandbox.paypal.com'; }
+  map(): Record<string,{monthly?:string;yearly?:string}> { try{return JSON.parse(this.setting('PAYPAL_PLAN_MAP')||'{}');}catch{throw new ServiceUnavailableException('PAYPAL_PLAN_MAP 无效');} }
   async request(path:string, method='GET', body?:unknown, requestId?:string):Promise<any> {
+    const identity=[this.setting('PAYPAL_CLIENT_ID'),this.setting('PAYPAL_CLIENT_SECRET'),this.base()].join(':');
+    if(this.tokenIdentity!==identity){this.token=undefined;this.tokenIdentity=identity;}
     if (!this.token || this.token.until<Date.now()) {
-      const clientId=this.config.get<string>('PAYPAL_CLIENT_ID'),secret=this.config.get<string>('PAYPAL_CLIENT_SECRET');
+      const clientId=this.setting<string>('PAYPAL_CLIENT_ID'),secret=this.setting<string>('PAYPAL_CLIENT_SECRET');
       if (!clientId||!secret) throw new ServiceUnavailableException('PayPal 未配置');
       const r=await fetch(this.base()+'/v1/oauth2/token',{method:'POST',headers:{Authorization:'Basic '+Buffer.from(`${clientId}:${secret}`).toString('base64'),'Content-Type':'application/x-www-form-urlencoded'},body:'grant_type=client_credentials',signal:AbortSignal.timeout(10000)});
       if(!r.ok)throw new ServiceUnavailableException('PayPal 授权失败');
@@ -39,14 +45,14 @@ export class PayPalBillingService {
     if(remote.status!=='ACTIVE'||!cycle||cycle.frequency.interval_unit!==(interval==='yearly'?'YEAR':'MONTH')||cycle.frequency.interval_count!==1||Number(cycle.pricing_scheme.fixed_price.value)!==Number(interval==='yearly'?plan.priceYearly:plan.priceMonthly)||cycle.pricing_scheme.fixed_price.currency_code!==this.configuration().currency)throw new BadRequestException('PayPal 价格、币种或周期与本地套餐不一致');
     const org=await this.checkouts.reserve(orgId,'paypal',`${code}:${interval}`);
     if(org.checkoutUrl)return{url:org.checkoutUrl,subscriptionId:org.checkoutSessionId};
-    const web=this.config.get('WEB_URL','http://localhost:3000').replace(/\/$/,'');
+    const web=this.setting('WEB_URL','http://localhost:3000').replace(/\/$/,'');
     const subscription=await this.request('/v1/billing/subscriptions','POST',{plan_id:planId,custom_id:orgId,application_context:{brand_name:'Billing Platform',user_action:'SUBSCRIBE_NOW',return_url:web+'/payment-return?provider=paypal&result=returned',cancel_url:web+'/payment-return?provider=paypal&result=canceled'}},org.checkoutAttemptId!);
     const url=subscription.links?.find((l:any)=>l.rel==='approve')?.href;if(!url)throw new ServiceUnavailableException('PayPal 未返回授权地址');
     await this.prisma.withOrg(orgId,tx=>tx.organization.update({where:{id:orgId},data:{paypalSubscriptionId:subscription.id,checkoutSessionId:subscription.id,checkoutUrl:url}}));
     return{url,subscriptionId:subscription.id};
   }
   async verify(headers:Record<string,unknown>,event:any) {
-    const id=this.config.get('PAYPAL_WEBHOOK_ID');if(!id)throw new ServiceUnavailableException('PayPal Webhook 未配置');
+    const id=this.setting('PAYPAL_WEBHOOK_ID');if(!id)throw new ServiceUnavailableException('PayPal Webhook 未配置');
     const fields=['paypal-auth-algo','paypal-cert-url','paypal-transmission-id','paypal-transmission-sig','paypal-transmission-time'];
     if(fields.some(f=>typeof headers[f]!=='string'))throw new UnauthorizedException('PayPal 签名信息缺失');
     const result=await this.request('/v1/notifications/verify-webhook-signature','POST',{auth_algo:headers[fields[0]],cert_url:headers[fields[1]],transmission_id:headers[fields[2]],transmission_sig:headers[fields[3]],transmission_time:headers[fields[4]],webhook_id:id,webhook_event:event});
@@ -87,7 +93,7 @@ export class PayPalBillingService {
       if(!code)throw new BadRequestException('PayPal 订阅套餐未映射');
       const paid=remote.status==='ACTIVE'&&Number(remote.billing_info?.last_payment?.amount?.value)>0&&Number(remote.billing_info?.outstanding_balance?.value??0)===0;
       const status=paid?'ACTIVE':remote.status==='ACTIVE'||remote.status==='SUSPENDED'?'PAST_DUE':'CANCELED';
-      const other=await tx.subscription.findFirst({where:{organizationId:orgId,provider:{in:['stripe','stripe_fixed_term']},status:{in:['ACTIVE','PAST_DUE']}}});
+      const other=await tx.subscription.findFirst({where:{organizationId:orgId,provider:{in:['stripe','stripe_fixed_term','wechat_fixed_term','alipay_fixed_term']},status:{in:['ACTIVE','PAST_DUE']}}});
       if(other&&paid)throw new ConflictException('Stripe 已有订阅，需人工核对跨渠道订阅');
       if(!other){
         const plan=await tx.plan.findUniqueOrThrow({where:{code:paid?code:'FREE'}});

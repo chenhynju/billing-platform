@@ -97,8 +97,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       organizations,
     });
 
-    if (!get().currentOrgId && organizations.length > 0) {
+    // A previous login or restored test environment can leave a stale organization ID.
+    // Never send that ID to /organizations/current before validating membership.
+    if (!organizations.some(org => org.id === get().currentOrgId) && organizations.length > 0) {
       await get().setCurrentOrg(organizations[0].id);
+    } else if (!organizations.length) {
+      localStorage.removeItem('current_org_id');
+      useImStore.setState({ conversations: [], currentConversationId: null, messages: [] });
+      set({ currentOrgId: null, perms: [], roleKeys: [] });
     } else {
       await get().loadOrgContext();
     }

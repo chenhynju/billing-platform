@@ -527,6 +527,138 @@
       "pass": true
     },
     {
+      "name": "CH01 owner cannot read platform merchant configuration",
+      "pass": true
+    },
+    {
+      "name": "CH01 platform metadata lists four channels without plaintext",
+      "pass": true
+    },
+    {
+      "name": "CH02 wrong password cannot reveal a secret",
+      "pass": true
+    },
+    {
+      "name": "CH02 unrelated secrets cannot be accessed",
+      "pass": true
+    },
+    {
+      "name": "CH02 explicit reauthentication reveals one field with no-store",
+      "pass": true
+    },
+    {
+      "name": "CH03 admin saves encrypted channel parameters",
+      "pass": true
+    },
+    {
+      "name": "CH03 optimistic revision prevents overwriting concurrent configuration",
+      "pass": true
+    },
+    {
+      "name": "CH03 database never stores a plaintext secret",
+      "pass": true
+    },
+    {
+      "name": "CH03 application cannot read credentials without vault context",
+      "pass": true
+    },
+    {
+      "name": "CH03 decrypted configuration feeds actual runtime accessor",
+      "pass": true
+    },
+    {
+      "name": "CH04 domestic sandbox credentials save through admin form API",
+      "pass": true
+    },
+    {
+      "name": "NP01 native-only CNY finite plan publishes without Stripe price",
+      "pass": true
+    },
+    {
+      "name": "NP02 concurrent checkout submits one provider order",
+      "pass": true
+    },
+    {
+      "name": "NP02 pending approval grants no subscription",
+      "pass": true
+    },
+    {
+      "name": "NP03 foreign tenant cannot reconcile the order",
+      "pass": true
+    },
+    {
+      "name": "NP03 direct SQL is protected by tenant RLS",
+      "pass": true
+    },
+    {
+      "name": "NP04 callback rejects tampered payload",
+      "pass": true
+    },
+    {
+      "name": "NP04 signed callback cannot override authoritative amount mismatch",
+      "pass": true
+    },
+    {
+      "name": "NP05 signed duplicate callbacks return provider success",
+      "pass": true
+    },
+    {
+      "name": "NP05 duplicate callbacks grant one finite subscription and one bill",
+      "pass": true
+    },
+    {
+      "name": "NP05 paid amount authoritatively grants snapshot entitlements",
+      "pass": true
+    },
+    {
+      "name": "NP06 native bill cannot enter Stripe refund adapter",
+      "pass": true
+    },
+    {
+      "name": "NP06 audit contains field names and revisions, no credential plaintext",
+      "pass": true
+    },
+    {
+      "name": "NP07 timed-out creation remains UNKNOWN",
+      "pass": true
+    },
+    {
+      "name": "NP07 checkout retry preserves original order without another provider request",
+      "pass": true
+    },
+    {
+      "name": "NP07 authoritative query recovers timed-out paid order",
+      "pass": true
+    },
+    {
+      "name": "NP07 same key with changed quantity rejected",
+      "pass": true
+    },
+    {
+      "name": "NP08 saves RSA-validated WeChat configuration",
+      "pass": true
+    },
+    {
+      "name": "NP08 WeChat real payment gate denies before network I/O",
+      "pass": true
+    },
+    {
+      "name": "NP08 separate native release gate prevents enabling live by accident",
+      "pass": true
+    },
+    {
+      "name": "NP08 synthetic WeChat checkout creates one order",
+      "pass": true
+    },
+    {
+      "name": "NP09 WeChat callback rejects altered raw bytes",
+      "pass": true
+    },
+    {
+      "name": "NP09 WeChat signed AEAD callbacks grant once under concurrency",
+      "pass": true
+    },
+    {
       "name": "FT01 owner cannot configure fixed-term tiers",
       "pass": true
     },

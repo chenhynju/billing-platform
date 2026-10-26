@@ -33,3 +33,10 @@ BP08 / BR08 / D08 / AT08：保留 TeamSpace 多租户及 RuoYi-Vue 风格组织�
 
 
 租户保留原工作台、工作区、项目协同、协作组授权、成员邀请及 RuoYi-Vue 风格系统管理导航。平台管理员登录默认进入计费后台；普通租户成员登录进入原工作台。权限由服务端规则决定，隐藏菜单只作交互呈现。
+
+
+## BP09 / BP10：支付渠道配置与国内钱包（2026-10-26）
+
+- BP09 / BR09 / D09 / AT09：平台管理员通过在线帮助及参数表单配置 Stripe、PayPal、微信、支付宝；凭据 AES-256-GCM 加密，默认仅返回字段配置状态；查看、复制、保存均有密码复验和强制脱敏审计；并发配置版本冲突拒绝。参数不进入普通 sys_config 或浏览器持久存储。
+- BP10 / BR10 / D10 / AT10：微信/支付宝同时支持 Stripe Checkout 钱包和直连固定期限人民币付款；订单幂等、超时 UNKNOWN、签名通知、主动查单、金额核对、一次授予、有限期回收及租户隔离。直连退款、自动补偿、商户真实验收是未关闭的发布门槛，禁止据本地替身测试启用 Live。
+- 详细契约与验收追溯见 [PAYMENT-CHANNELS-DESIGN.md](PAYMENT-CHANNELS-DESIGN.md)，本轮新增 `acceptance-channels.cjs` 和 `payment-channels.test.cjs`；原 TeamSpace 历史验收不充当新支付渠道验收。

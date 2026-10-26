@@ -71,29 +71,29 @@ export class PlatformBillingService {
   async publish(orgId: string, id: string, actor: BillingActor) {
     const plan = await this.prisma.plan.findUniqueOrThrow({ where: { id } });
     if (plan.publication !== 'DRAFT') throw new ConflictException('只有草稿可以发布；调价请创建新版本');
-    const stripe = this.stripe.client();
+    const stripe = plan.purchaseMode==='FIXED_TERM'&&plan.currency==='cny'&&!plan.stripeTermPriceId ? null : this.stripe.client();
     if (plan.purchaseMode !== 'FIXED_TERM' && plan.pricingMode !== 'METERED' && !plan.stripeMonthlyPriceId && !plan.stripeYearlyPriceId) throw new BadRequestException('至少配置一个订阅价格');
-    if(plan.purchaseMode==='FIXED_TERM'){
+    if(plan.purchaseMode==='FIXED_TERM'&&plan.stripeTermPriceId){
       validatePricing(plan,true);
-      const price=await stripe.prices.retrieve(plan.stripeTermPriceId!);
+      const price=await stripe!.prices.retrieve(plan.stripeTermPriceId!);
       if(!price.active||price.recurring||price.billing_scheme!=='per_unit'||price.currency!==plan.currency||price.unit_amount!==plan.termMinor||price.custom_unit_amount||price.transform_quantity)throw new BadRequestException('Stripe 一次性价格与套餐金额、币种不一致');
     }
     for (const [priceId, amount, interval] of [[plan.stripeMonthlyPriceId, plan.priceMonthly, 'month'], [plan.stripeYearlyPriceId, plan.priceYearly, 'year']] as const) {
       if (!priceId) continue;
-      const price = await stripe.prices.retrieve(priceId);
+      const price = await stripe!.prices.retrieve(priceId);
       if (!price.active || price.currency !== plan.currency || price.unit_amount !== Math.round(Number(amount) * 100) || price.recurring?.interval !== interval || price.recurring.interval_count !== 1 || price.recurring.usage_type !== 'licensed') throw new BadRequestException('Stripe 固定价格与套餐金额、币种、周期不一致');
     }
     if (plan.stripeMeteredPriceId) {
-      const price = await stripe.prices.retrieve(plan.stripeMeteredPriceId);
+      const price = await stripe!.prices.retrieve(plan.stripeMeteredPriceId);
       if (!price.active || price.currency !== plan.currency || price.unit_amount !== plan.usageUnitAmount || price.billing_scheme !== 'per_unit' || price.recurring?.usage_type !== 'metered' || price.recurring.interval !== 'month' || price.recurring.interval_count !== 1 || !price.recurring.meter || !plan.stripeMonthlyPriceId || plan.stripeYearlyPriceId) throw new BadRequestException('按量首版仅支持月付、每单位整数分的 Meter 价格');
-      const meter = await stripe.billing.meters.retrieve(price.recurring.meter);
+      const meter = await stripe!.billing.meters.retrieve(price.recurring.meter);
       if (meter.status !== 'active' || meter.event_name !== plan.meterEventName || meter.default_aggregation.formula !== 'sum' || meter.customer_mapping.event_payload_key !== 'stripe_customer_id' || meter.value_settings.event_payload_key !== 'value') throw new BadRequestException('Meter 事件名、sum 聚合或载荷映射不匹配');
     }
     validatePricing(plan, true);
     for (const meter of ((plan.meters ?? []) as unknown as import('./pricing').MeterConfig[])) {
-      const price = await stripe.prices.retrieve(meter.priceId);
+      const price = await stripe!.prices.retrieve(meter.priceId);
       if (!price.active || price.currency !== plan.currency || price.unit_amount !== meter.unitAmount || price.billing_scheme !== 'per_unit' || price.recurring?.usage_type !== 'metered' || price.recurring.interval !== 'month' || price.recurring.interval_count !== 1 || !price.recurring.meter) throw new BadRequestException('多维价格与套餐不一致');
-      const remote = await stripe.billing.meters.retrieve(price.recurring.meter);
+      const remote = await stripe!.billing.meters.retrieve(price.recurring.meter);
       if (remote.status !== 'active' || remote.event_name !== meter.eventName || remote.default_aggregation.formula !== 'sum' || remote.customer_mapping.event_payload_key !== 'stripe_customer_id' || remote.value_settings.event_payload_key !== 'value') throw new BadRequestException('多维Meter映射不一致');
     }
     return this.prisma.withOrg(orgId, async tx => {
@@ -152,6 +152,7 @@ export class PlatformBillingService {
       if (old) return this.reserve(tx, orgId, dto.key, 'REFUND', payload, actor);
       const invoice = await tx.billingInvoice.findFirst({ where: { id: dto.invoiceId, organizationId: orgId } });
       if (!invoice || invoice.status !== 'paid' || invoice.amountPaid < dto.amount) throw new BadRequestException('账单不存在、未支付或退款超过已付金额');
+      if(invoice.externalId.startsWith('wechat:')||invoice.externalId.startsWith('alipay:'))throw new BadRequestException('直连订单需走对应渠道退款，不能使用 Stripe 退款');
       const reservations = await tx.billingOperation.findMany({ where: { organizationId: orgId, kind: 'REFUND', status: { notIn: ['FAILED', 'CANCELED'] } } });
       const matching = reservations.filter(r => (r.payload as any).invoiceId === dto.invoiceId);
       const confirmed = matching.filter(r => r.status === 'SUCCEEDED').reduce((n, r) => n + (r.payload as any).amount, 0);

@@ -54,6 +54,7 @@ export class CouponDto {
 }
 
 export class BillingCheckoutDto {
+  @IsOptional() @IsIn(['card','alipay','wechat_pay']) paymentMethod?: 'card'|'alipay'|'wechat_pay';
   @IsOptional() @IsInt() @Min(1) @Max(1000000) seats?: number;
   @IsString() planCode: string;
   @IsIn(['monthly', 'yearly', 'fixed_term']) interval: 'monthly' | 'yearly' | 'fixed_term';

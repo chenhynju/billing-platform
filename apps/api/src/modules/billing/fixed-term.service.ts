@@ -11,7 +11,7 @@ const idOf = (v: any): string | undefined => typeof v === 'string' ? v : v?.id;
 export class FixedTermBillingService {
   constructor(private readonly prisma: PrismaService, private readonly checkouts: CheckoutCoordinator) {}
 
-  async checkout(orgId: string, plan: Plan, seats: number, stripe: Stripe, webUrl: string, actor?: {id: string; traceId: string}) {
+  async checkout(orgId: string, plan: Plan, seats: number, stripe: Stripe, webUrl: string, actor?: {id: string; traceId: string}, paymentMethod: 'card'|'alipay'|'wechat_pay' = 'card') {
     validatePricing(plan, true);
     if (!Number.isSafeInteger(seats) || seats < 1 || seats > 1000000 || (!plan.seatBased && seats !== 1)) throw new BadRequestException('无效购买席位数量');
     const quantity = plan.seatBased ? seats : 1;
@@ -31,7 +31,7 @@ export class FixedTermBillingService {
         });
       }
     }
-    const org = await this.checkouts.reserve(orgId, 'stripe', `${plan.code}:fixed_term:${quantity}`);
+    const org = await this.checkouts.reserve(orgId, 'stripe', `${plan.code}:fixed_term:${quantity}${paymentMethod==='card'?'':':'+paymentMethod}`);
     if (org.checkoutUrl) return { url: org.checkoutUrl, sessionId: org.checkoutSessionId, trialDaysApplied: 0, seats: plan.seatBased ? quantity : plan.seatsIncluded };
     const customer = org.stripeCustomerId ?? (await stripe.customers.create({ name: org.name, metadata: { organizationId: orgId } }, { idempotencyKey: `teamspace:customer:${orgId}` })).id;
     const operation = await this.prisma.withOrg(orgId, async tx => {
@@ -52,7 +52,7 @@ export class FixedTermBillingService {
     // Stripe may discard idempotency keys after 24h. Never recreate an unknown payment after that window.
     if (Date.now() - operation.createdAt.getTime() > 23 * 3600000) throw new ConflictException('支付结果需人工对账，不能重新创建付款');
     try {
-      const session = await stripe.checkout.sessions.create({ ...{ managed_payments: { enabled: false } }, mode: 'payment', payment_method_types: ['card'], customer, client_reference_id: orgId, metadata: { organizationId: orgId, fixedTermOperationId: operation.id }, payment_intent_data: { metadata: { organizationId: orgId, fixedTermOperationId: operation.id } }, invoice_creation: { enabled: true }, line_items: [{ price: plan.stripeTermPriceId!, quantity }], success_url: webUrl + '/payment-return?result=returned', cancel_url: webUrl + '/payment-return?result=canceled' }, { idempotencyKey: `billing:fixed-term:${operation.id}` });
+      const session = await stripe.checkout.sessions.create({ ...{ managed_payments: { enabled: false } }, mode: 'payment', payment_method_types: [paymentMethod], ...(paymentMethod==='wechat_pay'?{payment_method_options:{wechat_pay:{client:'web' as const}}}:{}), customer, client_reference_id: orgId, metadata: { organizationId: orgId, fixedTermOperationId: operation.id }, payment_intent_data: { metadata: { organizationId: orgId, fixedTermOperationId: operation.id } }, invoice_creation: { enabled: true }, line_items: [{ price: plan.stripeTermPriceId!, quantity }], success_url: webUrl + '/payment-return?result=returned', cancel_url: webUrl + '/payment-return?result=canceled' }, { idempotencyKey: `billing:fixed-term:${operation.id}` });
       if (!session.url) throw new ServiceUnavailableException('Stripe 未返回收银台地址');
       await this.prisma.withOrg(orgId, async tx => {
         await tx.$executeRaw`SELECT id FROM org_organization WHERE id = ${orgId} FOR UPDATE`;
@@ -99,7 +99,7 @@ export class FixedTermBillingService {
       // Expiry is final for an old purchase; late events cannot extend or resurrect it.
       const status: 'ACTIVE' | 'CANCELED' = active && existing?.providerStatus !== 'expired' ? 'ACTIVE' : 'CANCELED';
       if (status === 'ACTIVE') {
-        const other = await tx.subscription.findFirst({ where: { organizationId: orgId, externalId: { not: session.id }, provider: { in: ['stripe', 'paypal', 'stripe_fixed_term'] }, status: { in: ['ACTIVE', 'PAST_DUE'] } } });
+        const other = await tx.subscription.findFirst({ where: { organizationId: orgId, externalId: { not: session.id }, provider: { in: ['stripe', 'paypal', 'stripe_fixed_term','wechat_fixed_term','alipay_fixed_term'] }, status: { in: ['ACTIVE', 'PAST_DUE'] } } });
         if (other) throw new ConflictException('已有其他有效付费权益，需人工核对');
       }
       const data = { organizationId: orgId, planId: plan.id, provider: 'stripe_fixed_term', status, seats: p.seats, providerStatus: refunded ? 'refunded' : status === 'ACTIVE' ? 'paid' : 'expired', cancelAtPeriodEnd: true, currentPeriodStart: start, currentPeriodEnd: end };

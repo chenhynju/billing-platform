@@ -23,6 +23,37 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Platform credential revisions are encrypted; access is restricted by dedicated RLS policies.
+model PaymentChannelSecret {
+  provider String
+  revision Int
+  ciphertext String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  orders NativePaymentOrder[]
+  @@id([provider, revision])
+  @@map("bill_channel_secret")
+}
+
+model NativePaymentOrder {
+  id String @id
+  organizationId String @map("organization_id")
+  provider String
+  revision Int
+  requestKey String @map("request_key")
+  snapshot Json
+  state String @default("PENDING")
+  qrUrl String? @map("qr_url")
+  transactionId String? @map("transaction_id")
+  paidAt DateTime? @map("paid_at") @db.Timestamptz
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  channel PaymentChannelSecret @relation(fields:[provider,revision],references:[provider,revision],onDelete:Restrict)
+  organization Organization @relation(fields:[organizationId],references:[id],onDelete:Restrict)
+  @@unique([organizationId, requestKey])
+  @@unique([provider, transactionId])
+  @@index([state, createdAt],map:"native_order_pending")
+  @@map("bill_native_order")
+}
+
 // ==================== 全局身份 ====================
 
 model User {
@@ -145,6 +176,7 @@ model Organization {
   billingOperations BillingOperation[]
   billingInvoices BillingInvoice[]
   billingCoupons BillingCoupon[]
+  nativePaymentOrders NativePaymentOrder[]
   benefitUsages BenefitUsage[]
   collaborationGroups CollaborationGroup[]
   resourceGrants ResourceGrant[]

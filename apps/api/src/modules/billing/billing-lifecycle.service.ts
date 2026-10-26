@@ -35,7 +35,7 @@ export class BillingLifecycleService {
 
   @Cron(CronExpression.EVERY_MINUTE, { name: 'BillingLifecycleService_scheduledRun' })
   async scheduledRun(): Promise<void> {
-    const due = await this.prisma.withBillingMaintenance(tx => tx.subscription.findMany({where:{provider:'stripe_fixed_term',status:'ACTIVE',currentPeriodEnd:{lte:new Date()}},select:{organizationId:true},distinct:['organizationId'],take:100}));
+    const due = await this.prisma.withBillingMaintenance(tx => tx.subscription.findMany({where:{provider:{in:['stripe_fixed_term','wechat_fixed_term','alipay_fixed_term']},status:'ACTIVE',currentPeriodEnd:{lte:new Date()}},select:{organizationId:true},distinct:['organizationId'],take:100}));
     for(const row of due) await this.prisma.withOrg(row.organizationId, tx => expireFixedTerms(tx,row.organizationId,'cron:fixed-term-expiry'));
     const summary = await this.run();
     if (summary.pastDue.length || summary.canceled.length) {

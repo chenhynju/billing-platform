@@ -37,7 +37,7 @@ export class PlatformBillingController {
     const session = await this.stripe.client().billingPortal.sessions.create({ customer: row.stripeCustomerId, return_url: this.stripe.webUrl() + '/payment-return' });
     return { url: session.url };
   }
-  @Post('checkout') checkout(@Body() dto: BillingCheckoutDto, @CurrentOrg() org: OrgContext, @CurrentUser() user: {id:string}, @Req() req: Request) { return this.stripe.checkout(org.organizationId, dto.planCode, dto.interval, dto.seats ?? 1, {id:user.id,traceId:req.traceId}); }
+  @Post('checkout') checkout(@Body() dto: BillingCheckoutDto, @CurrentOrg() org: OrgContext, @CurrentUser() user: {id:string}, @Req() req: Request) { return this.stripe.checkout(org.organizationId, dto.planCode, dto.interval, dto.seats ?? 1, {id:user.id,traceId:req.traceId}, dto.paymentMethod); }
   @Get('recovery') recoveryStatus(@CurrentOrg() org:OrgContext){return this.recovery.status(org.organizationId);}
   @Post('recovery/:id/retry') recoveryRetry(@Param('id') id:string,@CurrentOrg() org:OrgContext,@CurrentUser() user:{id:string},@Req() req:Request){return this.recovery.retry(org.organizationId,id,{id:user.id,traceId:req.traceId});}
   @Post('recovery/flush') recoveryFlush(@CurrentOrg() org:OrgContext,@CurrentUser() user:{id:string},@Req() req:Request){return this.recovery.flush(org.organizationId,{id:user.id,traceId:req.traceId});}

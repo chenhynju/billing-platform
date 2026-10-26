@@ -55,3 +55,19 @@ test('late response from B cannot overwrite A permissions after A-B-A switch', a
   assert.equal(f.auth.getState().perms[0], 'A:read');
   assert.equal(f.auth.getState().roleKeys[0], 'MEMBER');
 });
+
+test('profile reload replaces stale organization membership before loading permissions', async () => {
+  const f=fixture(),load=f.auth.getState().loadProfile();
+  f.pending.shift()({data:{id:'user-B',email:'b@example.test',name:'B',organizations:[{id:'B',name:'B'}]}});
+  await new Promise(setImmediate);
+  assert.equal(f.auth.getState().currentOrgId,'B');
+  f.pending.shift()({data:{perms:['B:read'],roleKeys:['MEMBER']}});
+  await load;
+  assert.equal(f.auth.getState().perms[0],'B:read');
+});
+
+test('profile with no memberships clears stale tenant permissions and messages', async () => {
+  const f=fixture();f.auth.setState({perms:['A:admin'],roleKeys:['OWNER']});f.im.setState({messages:[{content:'A private'}]});
+  const load=f.auth.getState().loadProfile();f.pending.shift()({data:{id:'no-org',name:'None',organizations:[]}});await load;
+  assert.equal(f.auth.getState().currentOrgId,null);assert.equal(f.auth.getState().perms.length,0);assert.equal(f.im.getState().messages.length,0);assert.equal(f.pending.length,0);
+});

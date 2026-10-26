@@ -1,3 +1,5 @@
+import { ChannelConfigService } from './channel-config.service';
+import { Optional } from '@nestjs/common';
 import { FixedTermBillingService } from './fixed-term.service';
 import { queueBillingEmail } from './billing-email';
 import { raiseBillingAlert } from './billing-alert';
@@ -12,32 +14,37 @@ import { AuditService, BusinessType } from '../audit/audit.service';
 
 @Injectable()
 export class StripeBillingService {
-  constructor(private readonly config: ConfigService, private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly checkouts: CheckoutCoordinator = new CheckoutCoordinator(prisma)) {}
+  private setting<T=any>(name:string,fallback?:T):T { return this.channelConfig ? this.channelConfig.get<T>(name,fallback) : (fallback===undefined?this.config.get<T>(name):this.config.get<T>(name,fallback)) as T; }
+  constructor(private readonly config: ConfigService, private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly checkouts: CheckoutCoordinator = new CheckoutCoordinator(prisma), @Optional() private readonly channelConfig?: ChannelConfigService) {}
 
   configuration() {
-    const key = this.config.get<string>('STRIPE_SECRET_KEY', '');
-    return { enabled: !!(key && this.config.get('STRIPE_WEBHOOK_SECRET')), currency: this.config.get('BILLING_CURRENCY', 'CNY'), mode: key.startsWith('sk_live_') || key.startsWith('rk_live_') ? 'live' : 'test', sandboxEnabled: this.config.get('BILLING_MODE', process.env.NODE_ENV === 'production' ? 'stripe' : 'sandbox') === 'sandbox' };
+    const key = this.setting<string>('STRIPE_SECRET_KEY', '');
+    return { enabled: !!(key && this.setting('STRIPE_WEBHOOK_SECRET')), currency: this.setting('BILLING_CURRENCY', 'CNY'), mode: key.startsWith('sk_live_') || key.startsWith('rk_live_') ? 'live' : 'test', sandboxEnabled: this.setting('BILLING_MODE', process.env.NODE_ENV === 'production' ? 'stripe' : 'sandbox') === 'sandbox' };
   }
   client() {
-    const key = this.config.get<string>('STRIPE_SECRET_KEY');
-    if ((key?.startsWith('sk_live_') || key?.startsWith('rk_live_')) && this.config.get('ALLOW_LIVE_BILLING') !== 'true') throw new ServiceUnavailableException('新工程默认禁止真实扣款，请使用独立 Stripe 测试配置');
+    const key = this.setting<string>('STRIPE_SECRET_KEY');
+    if ((key?.startsWith('sk_live_') || key?.startsWith('rk_live_')) && this.setting('ALLOW_LIVE_BILLING') !== 'true') throw new ServiceUnavailableException('新工程默认禁止真实扣款，请使用独立 Stripe 测试配置');
     if (!key) throw new ServiceUnavailableException({ code: 'STRIPE_NOT_CONFIGURED', message: 'Stripe 尚未配置' });
     return new Stripe(key, { timeout: 10000, maxNetworkRetries: 1 });
   }
-  webUrl() { return this.config.get<string>('WEB_URL', 'http://localhost:3000').replace(/\/$/, ''); }
+  webUrl() { return this.setting<string>('WEB_URL', 'http://localhost:3000').replace(/\/$/, ''); }
   prices(): Record<string, { monthly?: string; yearly?: string }> {
-    try { return JSON.parse((this.config.get<string>('STRIPE_PRICE_MAP') || '{}')); }
+    try { return JSON.parse((this.setting<string>('STRIPE_PRICE_MAP') || '{}')); }
     catch { throw new ServiceUnavailableException('STRIPE_PRICE_MAP 配置无效'); }
   }
 
-  async checkout(orgId: string, planCode: string, interval: 'monthly' | 'yearly' | 'fixed_term', seats = 1, actor?: {id:string;traceId:string}) {
+  async checkout(orgId: string, planCode: string, interval: 'monthly' | 'yearly' | 'fixed_term', seats = 1, actor?: {id:string;traceId:string}, paymentMethod: 'card'|'alipay'|'wechat_pay' = 'card') {
     if (!this.configuration().enabled) throw new ServiceUnavailableException('Stripe 收款与 Webhook 配置未就绪');
+    if(!['card','alipay','wechat_pay'].includes(paymentMethod))throw new BadRequestException('不支持的付款方式');
+    if(paymentMethod!=='card'&&!String(this.setting('STRIPE_WALLET_METHODS','')).split(',').includes(paymentMethod))throw new BadRequestException('该 Stripe 钱包尚未在渠道配置中启用');
     const plan = await this.prisma.plan.findUnique({ where: { code: planCode } });
     if (!plan || plan.status !== 'NORMAL' || plan.publication !== 'PUBLISHED') throw new BadRequestException('仅已发布套餐可以订阅');
     if (plan.purchaseMode === 'FIXED_TERM') {
+      if(!plan.stripeTermPriceId)throw new BadRequestException('该固定期限套餐仅支持直连，尚未配置 Stripe 一次性价格');
       if (interval !== 'fixed_term') throw new BadRequestException('固定期限套餐必须使用一次付款');
-      return new FixedTermBillingService(this.prisma, this.checkouts).checkout(orgId, plan, seats, this.client(), this.webUrl(), actor);
+      return new FixedTermBillingService(this.prisma, this.checkouts).checkout(orgId, plan, seats, this.client(), this.webUrl(), actor, paymentMethod);
     }
+    if(paymentMethod!=='card')throw new BadRequestException('微信和支付宝钱包仅支持固定期限一次付款');
     if (interval === 'fixed_term') throw new BadRequestException('周期套餐不能使用一次付款');
     const price = interval === 'yearly' ? plan.stripeYearlyPriceId : plan.stripeMonthlyPriceId;
     if (!price && !(plan.pricingMode === 'METERED' && interval === 'monthly')) throw new BadRequestException({ code: 'STRIPE_PRICE_UNAVAILABLE', message: '该套餐尚未配置 Stripe 价格' });
@@ -138,7 +145,7 @@ export class StripeBillingService {
         await tx.subscription.updateMany({ where: { organizationId: orgId, provider: 'sandbox', status: { in: ['ACTIVE','PAST_DUE'] } }, data: { status: 'CANCELED' } });
         await tx.subscription.upsert({ where: { externalId: current.id }, create: { ...data, externalId: current.id }, update: data });
       }
-      const other = await tx.subscription.findFirst({where:{organizationId:orgId,provider:'paypal',status:{in:['ACTIVE','PAST_DUE']}}});
+      const other = await tx.subscription.findFirst({where:{organizationId:orgId,provider:{in:['paypal','wechat_fixed_term','alipay_fixed_term']},status:{in:['ACTIVE','PAST_DUE']}}});
       if (other) {
         if (status === 'ACTIVE') throw new ConflictException('PayPal 已存在有效订阅，需人工核对跨渠道订阅');
         if (event) await tx.billingEvent.create({data:{organizationId:orgId,provider:'stripe',eventId:event.id,type:event.type,payload:{ignored:'other-provider-active'},processed:true}});

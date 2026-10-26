@@ -1,3 +1,5 @@
+import { ChannelConfigService } from './channel-config.service';
+import { Optional } from '@nestjs/common';
 import { BillingRecoveryService } from './billing-recovery.service';
 import { BadRequestException, Body, Controller, Get, Post, Req, ServiceUnavailableException, UnauthorizedException, UseGuards, type RawBodyRequest } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -13,6 +15,7 @@ import { Public } from '../../common/decorators/public.decorator';
 import { StripeBillingService } from './stripe.service';
 
 class CheckoutDto {
+  @IsOptional() @IsIn(['card','alipay','wechat_pay']) paymentMethod?: 'card'|'alipay'|'wechat_pay';
   @IsOptional() @IsInt() @Min(1) @Max(1000000) seats?: number;
   @IsString() planCode: string;
   @IsIn(['monthly', 'yearly', 'fixed_term']) interval: 'monthly' | 'yearly' | 'fixed_term';
@@ -20,7 +23,8 @@ class CheckoutDto {
 
 @Controller('billing/stripe')
 export class StripeController {
-  constructor(private readonly config: ConfigService, private readonly prisma: PrismaService, private readonly billing: StripeBillingService, private readonly recovery?: BillingRecoveryService) {}
+  private setting<T=any>(name:string,fallback?:T):T { return this.channelConfig ? this.channelConfig.get<T>(name,fallback) : (fallback===undefined?this.config.get<T>(name):this.config.get<T>(name,fallback)) as T; }
+  constructor(private readonly config: ConfigService, private readonly prisma: PrismaService, private readonly billing: StripeBillingService, private readonly recovery?: BillingRecoveryService, @Optional() private readonly channelConfig?: ChannelConfigService) {}
 
   @Get('configuration')
   @UseGuards(OrgContextGuard, PermissionsGuard)
@@ -31,7 +35,7 @@ export class StripeController {
   @UseGuards(OrgContextGuard, PermissionsGuard)
   @RequirePermissions('billing:change')
   checkout(@Body() dto: CheckoutDto, @CurrentOrg() org: OrgContext, @Req() req: Request) {
-    return this.billing.checkout(org.organizationId, dto.planCode, dto.interval, dto.seats ?? 1, {id:(req as any).user.id,traceId:req.traceId});
+    return this.billing.checkout(org.organizationId, dto.planCode, dto.interval, dto.seats ?? 1, {id:(req as any).user.id,traceId:req.traceId},dto.paymentMethod);
   }
 
   @Post('portal')
@@ -52,7 +56,7 @@ export class StripeController {
   @Public()
   @Post('webhook')
   async webhook(@Req() req: RawBodyRequest<Request>) {
-    const secret = this.config.get<string>('STRIPE_WEBHOOK_SECRET');
+    const secret = this.setting<string>('STRIPE_WEBHOOK_SECRET');
     if (!secret) throw new ServiceUnavailableException({ code: 'STRIPE_NOT_CONFIGURED', message: 'Stripe webhook 未配置' });
     let event: Stripe.Event;
     try {

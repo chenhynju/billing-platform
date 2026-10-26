@@ -12,7 +12,7 @@ export class CheckoutCoordinator {
       await tx.$executeRaw`SELECT id FROM org_organization WHERE id = ${orgId} FOR UPDATE`;
       await expireFixedTerms(tx, orgId, 'billing:checkout');
       const org = await tx.organization.findUniqueOrThrow({ where: { id: orgId } });
-      const active = await tx.subscription.findFirst({ where: { organizationId: orgId, provider: { in: ['stripe','paypal','stripe_fixed_term'] }, status: { in: ['ACTIVE','PAST_DUE'] } } });
+      const active = await tx.subscription.findFirst({ where: { organizationId: orgId, provider: { in: ['stripe','paypal','stripe_fixed_term','wechat_fixed_term','alipay_fixed_term'] }, status: { in: ['ACTIVE','PAST_DUE'] } } });
       if (active) throw new ConflictException({ code: 'SUBSCRIPTION_EXISTS', message: '已有付费订阅，请先管理或取消现有订阅' });
       // Only Stripe Checkout provides an authoritative expiry. PayPal pending approvals require explicit cancellation.
       const expired = org.checkoutProvider === 'stripe' && org.checkoutExpiresAt && org.checkoutExpiresAt <= new Date();

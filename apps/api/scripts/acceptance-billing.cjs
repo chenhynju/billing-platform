@@ -9,7 +9,7 @@ const evidenceDir = path.join(root, 'evidence/billing-platform');
 const pgPort=Number(process.env.BILLING_TEST_PG_PORT||5559),apiPort=Number(process.env.BILLING_TEST_API_PORT||3024),webPort=Number(process.env.BILLING_TEST_WEB_PORT||3025);
 const pgDir = path.join(root, '.billing-test',process.env.BILLING_TEST_DB_DIR||'lifecycle-v2-postgres');
 const adminUrl = `postgresql://billing_test:billing_test@127.0.0.1:${pgPort}/billing_test`;
-Object.assign(process.env, { DATABASE_URL: adminUrl, DATABASE_ADMIN_URL: adminUrl, JWT_SECRET: 'billing-synthetic-acceptance-only', STRIPE_SECRET_KEY: 'sk_test_local_fixture', STRIPE_WEBHOOK_SECRET: 'whsec_local_fixture', BILLING_MODE: 'stripe', EMAIL_PROVIDER: 'console', APP_PORT: String(apiPort), WEB_URL: 'http://localhost:'+webPort, UPLOAD_ROOT: path.join(root, '.billing-test/uploads') });
+Object.assign(process.env, { DATABASE_URL: adminUrl, DATABASE_ADMIN_URL: adminUrl, JWT_SECRET: 'billing-synthetic-acceptance-only', PAYMENT_CONFIG_MASTER_KEY:'a1'.repeat(32), API_PUBLIC_URL:'https://billing-synthetic.invalid', STRIPE_SECRET_KEY: 'sk_test_local_fixture', STRIPE_WEBHOOK_SECRET: 'whsec_local_fixture', BILLING_MODE: 'stripe', EMAIL_PROVIDER: 'console', APP_PORT: String(apiPort), WEB_URL: 'http://localhost:'+webPort, UPLOAD_ROOT: path.join(root, '.billing-test/uploads') });
 process.chdir(cwd);
 const checks = [];
 const check = (name, value) => { assert.ok(value, name); checks.push({name,pass:true}); console.log('PASS '+name); };
@@ -330,6 +330,7 @@ async function main() {
     check('customer catalog does not leak provider mappings',publicRows.every(p=>!Object.hasOwn(p,'stripeMonthlyPriceId')));
 
     await require('./acceptance-lifecycle.cjs')({admin,db,service,stripeAdapter,fakeStripe,actor,call,product,check});
+    await require('./acceptance-channels.cjs')({admin,db,app,call,check,apiPort});
     await require('./acceptance-fixed-term.cjs')({admin,db,service,stripeAdapter,fakeStripe,actor,call,check});
     await require('./acceptance-recovery.cjs')({admin,db,stripeAdapter,fakeStripe,actor,call,check});
     await require('./acceptance-notifications.cjs')({admin,db,actor,check});
